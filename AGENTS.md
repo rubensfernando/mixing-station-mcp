@@ -33,6 +33,8 @@ The repository root is the Claude Code plugin; the MCP server lives inside it. P
 
 ## Conventions
 
+- **KISS.** Choose the simplest design that satisfies the current Shape. Add an abstraction, option, or layer only when a present need calls for it, never for a future Shape.
+- **DRY.** Give each behavior and each fact one home: one function per behavior (write limits live only in `mcp-server/src/safety.ts`), decisions in Issues, API facts in `reference/`, and rules in this file. Reuse what exists before adding something new. When the two principles pull apart, prefer KISS: extract shared code once a second real use appears.
 - Write code, comments, tool descriptions, error messages, and docs in American English, whatever language the conversation uses.
 - Commit on the feature branch when implementation is finished, as the `Finishing a Shape` section describes. Push, open pull requests, or publish only when the user asks.
 - stdout carries the MCP protocol. Send every log to stderr.
