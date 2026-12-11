@@ -246,4 +246,10 @@ describe('watch_parameters', () => {
     await sleep(50);
     expect(fake.activeSubscriptions()).toEqual([]);
   });
+
+  it('refuses a watch longer than 45 seconds, which would outlast the usual 60-second MCP request timeout', async () => {
+    const result = await mcp.call('watch_parameters', { paths: ['ch.0.mix.lvl'], seconds: 46 });
+    expect(result.isError).toBe(true);
+    expect(result.text).toMatch(/seconds/);
+  });
 });

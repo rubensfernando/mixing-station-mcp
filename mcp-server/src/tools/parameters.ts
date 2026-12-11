@@ -91,7 +91,8 @@ export function registerParameterTools(server: McpServer, reader: ConsoleReader,
         PATHS_NOTE,
       inputSchema: z.object({
         paths: PATTERNS,
-        seconds: z.number().int().min(1).max(60).default(10).describe('How long to watch, from 1 to 60 seconds.'),
+        // MCP clients commonly give up on a request after 60 s; leave room for the starting values.
+        seconds: z.number().int().min(1).max(45).default(10).describe('How long to watch, from 1 to 45 seconds.'),
         format: FORMAT,
       }),
       annotations: READ_ONLY,

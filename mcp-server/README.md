@@ -72,7 +72,7 @@ Add the server to `claude_desktop_config.json`, then restart Claude Desktop:
 | `browse_parameters` | One level of the console's parameter tree: the parameters and branches under a path. Browsing `ch` labels every channel. |
 | `describe_parameter` | Type, unit, range, enum values, or string constraints of one parameter, from its definition. |
 | `read_parameters` | Current values of up to 20 paths in one call. `*` stands for one path segment, so `ch.*.mix.lvl` reads every fader. At most 500 values per answer. |
-| `watch_parameters` | Watches parameters for 1 to 60 seconds and reports what changed, from what to what. Other tools wait until it ends. |
+| `watch_parameters` | Watches parameters for 1 to 45 seconds and reports what changed, from what to what. Other tools wait until it ends. |
 
 ### Exploring parameters
 
