@@ -49,3 +49,30 @@ export interface SocketMessage {
   body: unknown;
   error?: string | null;
 }
+
+/** A node of the parameter tree, as `/console/data/paths` returns it. */
+export interface PathNode {
+  /** Display name; often empty. */
+  name: string;
+  /** Names of the parameters directly under this node. */
+  val?: string[];
+  child?: Record<string, PathNode>;
+}
+
+/** A parameter definition, as `/console/data/definitions2/{path}` returns it inside `value`. */
+export interface ParameterDefinition {
+  type: string;
+  title?: string;
+  /** Unit with a leading space, such as " dB". Missing or empty on unitless parameters. */
+  unit?: string;
+  min?: number;
+  max?: number;
+  enums?: { id: number; name: string }[];
+  constraints?: string[];
+}
+
+/** `definitions2` answers `{"value": ...}` for a parameter and `{"node": {}}` for a branch. */
+export interface DefinitionResponse {
+  value?: ParameterDefinition;
+  node?: unknown;
+}

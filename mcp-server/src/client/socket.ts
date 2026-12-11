@@ -13,11 +13,23 @@ export interface ReadManyOptions {
   quietMs?: number;
 }
 
+export interface WatchOptions {
+  format?: ValueFormat;
+  /** How long to record updates after the current values have arrived. */
+  durationMs: number;
+}
+
+export interface WatchResult {
+  /** Values when the watch started. */
+  initial: Map<string, ParameterValue>;
+  /** Every update received during the watch, in order. */
+  updates: { path: string; value: ParameterValue }[];
+}
+
 interface Collector {
-  segments: string[];
+  patterns: string[][];
   format: ValueFormat;
-  values: Map<string, ParameterValue>;
-  onValue: () => void;
+  onValue: (path: string, value: ParameterValue) => void;
 }
 
 /** True when a concrete data path matches a pattern where `*` stands for exactly one segment. */
@@ -47,13 +59,75 @@ export class MixingStationSocket {
   }
 
   /**
-   * Reads every parameter matching a pattern such as `ch.*.mix.lvl` with one subscription:
-   * Mixing Station sends the current values when a subscription starts. The subscription is
-   * removed before this resolves. A pattern that matches nothing resolves empty after the timeout.
+   * Reads every parameter matching one or more patterns such as `ch.*.mix.lvl`: Mixing Station
+   * sends the current values when a subscription starts. The subscriptions are removed before
+   * this resolves. Patterns that match nothing resolve empty after the timeout.
    */
-  readMany(pattern: string, options: ReadManyOptions = {}): Promise<Map<string, ParameterValue>> {
-    const run = () => this.collect(pattern, options.format ?? 'val', options.quietMs ?? 150);
-    const result = this.queue.then(run, run);
+  readMany(patterns: string | readonly string[], options: ReadManyOptions = {}): Promise<Map<string, ParameterValue>> {
+    const list = [...new Set(typeof patterns === 'string' ? [patterns] : patterns)];
+    return this.enqueue(() => this.collect(list, options.format ?? 'val', options.quietMs ?? 150));
+  }
+
+  /**
+   * Subscribes to the patterns, takes the values Mixing Station sends first as the starting point,
+   * then records every update for `durationMs`. The subscriptions are removed before this resolves.
+   * Other reads wait until the watch ends.
+   */
+  watch(patterns: readonly string[], options: WatchOptions): Promise<WatchResult> {
+    const list = [...new Set(patterns)];
+    return this.enqueue(async () => {
+      const format = options.format ?? 'val';
+      const latest = new Map<string, ParameterValue>();
+      const updates: WatchResult['updates'] = [];
+      let initial: Map<string, ParameterValue> | undefined;
+      const settle = this.settler();
+      const onValue = (path: string, value: ParameterValue) => {
+        if (initial) updates.push({ path, value });
+        else settle.poke();
+        latest.set(path, value);
+      };
+      let timer: NodeJS.Timeout | undefined;
+      try {
+        const open = await this.subscribed(list, format, onValue, async (lost) => {
+          await Promise.race([settle.done, lost]);
+          initial = new Map(latest);
+          if (initial.size === 0) return;
+          await Promise.race([new Promise((resolve) => (timer = setTimeout(resolve, options.durationMs))), lost]);
+        });
+        if (!open) throw new MixingStationError('The connection to Mixing Station was lost during the watch. Try again.');
+      } finally {
+        clearTimeout(timer);
+        settle.dispose();
+      }
+      return { initial: initial ?? new Map(), updates };
+    });
+  }
+
+  /**
+   * Mixing Station never acknowledges a subscription, so the current values are complete once the
+   * first one has arrived and then none for `quietMs`, or after the timeout when none arrives.
+   */
+  private settler(quietMs = 150) {
+    let quietTimer: NodeJS.Timeout | undefined;
+    let finish!: () => void;
+    const done = new Promise<void>((resolve) => (finish = resolve));
+    const overall = setTimeout(finish, this.config.timeoutMs);
+    return {
+      done,
+      poke() {
+        clearTimeout(quietTimer);
+        quietTimer = setTimeout(finish, quietMs);
+      },
+      dispose() {
+        clearTimeout(quietTimer);
+        clearTimeout(overall);
+      },
+    };
+  }
+
+  /** Runs one task at a time, so subscriptions of different calls never overlap. */
+  private enqueue<T>(task: () => Promise<T>): Promise<T> {
+    const result = this.queue.then(task, task);
     this.queue = result.catch(() => undefined);
     return result;
   }
@@ -64,41 +138,57 @@ export class MixingStationSocket {
     this.socket = undefined;
   }
 
-  private async collect(pattern: string, format: ValueFormat, quietMs: number): Promise<Map<string, ParameterValue>> {
-    const socket = await this.open();
+  private async collect(
+    patterns: readonly string[],
+    format: ValueFormat,
+    quietMs: number,
+  ): Promise<Map<string, ParameterValue>> {
     const values = new Map<string, ParameterValue>();
-    let quietTimer: NodeJS.Timeout | undefined;
-    let finish!: () => void;
-    const done = new Promise<void>((resolve) => (finish = resolve));
-    // Mixing Station never acknowledges a subscription: wait for the first value, then for a quiet gap.
-    const overall = setTimeout(finish, this.config.timeoutMs);
-    const collector: Collector = {
-      segments: pattern.split('.'),
-      format,
-      values,
-      onValue: () => {
-        clearTimeout(quietTimer);
-        quietTimer = setTimeout(finish, quietMs);
-      },
+    const settle = this.settler(quietMs);
+    const onValue = (path: string, value: ParameterValue) => {
+      values.set(path, value);
+      settle.poke();
     };
-    const onClose = () => finish();
+    try {
+      const open = await this.subscribed(patterns, format, onValue, (lost) => Promise.race([settle.done, lost]));
+      if (!open && values.size === 0) {
+        throw new MixingStationError('The connection to Mixing Station was lost while reading values. Try again.');
+      }
+    } finally {
+      settle.dispose();
+    }
+    return values;
+  }
+
+  /**
+   * Subscribes to the patterns, runs `body`, and unsubscribes with the exact same patterns.
+   * `body` gets a promise that resolves if the connection drops. Resolves true when the
+   * connection is still open at the end.
+   */
+  private async subscribed(
+    patterns: readonly string[],
+    format: ValueFormat,
+    onValue: Collector['onValue'],
+    body: (lost: Promise<void>) => Promise<unknown>,
+  ): Promise<boolean> {
+    const socket = await this.open();
+    const collector: Collector = { patterns: patterns.map((p) => p.split('.')), format, onValue };
+    let onClose!: () => void;
+    const lost = new Promise<void>((resolve) => (onClose = resolve));
 
     this.collectors.add(collector);
     socket.once('close', onClose);
     try {
-      this.send(socket, '/console/data/subscribe', { path: pattern, format });
-      await done;
+      for (const path of patterns) this.send(socket, '/console/data/subscribe', { path, format });
+      await body(lost);
     } finally {
-      clearTimeout(quietTimer);
-      clearTimeout(overall);
       socket.off('close', onClose);
       this.collectors.delete(collector);
-      if (socket.readyState === WebSocket.OPEN) this.send(socket, '/console/data/unsubscribe', { path: pattern, format });
+      if (socket.readyState === WebSocket.OPEN) {
+        for (const path of patterns) this.send(socket, '/console/data/unsubscribe', { path, format });
+      }
     }
-    if (socket.readyState !== WebSocket.OPEN && values.size === 0) {
-      throw new MixingStationError('The connection to Mixing Station was lost while reading values. Try again.');
-    }
-    return values;
+    return socket.readyState === WebSocket.OPEN;
   }
 
   private send(socket: WebSocket, path: string, body: unknown): void {
@@ -151,9 +241,8 @@ export class MixingStationSocket {
     const format = body?.format;
     const value = body?.value ?? null;
     for (const collector of this.collectors) {
-      if (collector.format === format && matchesPattern(collector.segments, dataPath)) {
-        collector.values.set(dataPath, value);
-        collector.onValue();
+      if (collector.format === format && collector.patterns.some((p) => matchesPattern(p, dataPath))) {
+        collector.onValue(dataPath, value);
       }
     }
   }

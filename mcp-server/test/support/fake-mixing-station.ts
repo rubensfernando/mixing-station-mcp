@@ -1,6 +1,13 @@
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { WebSocketServer } from 'ws';
+import { type WebSocket, WebSocketServer } from 'ws';
+
+/** A node of the parameter tree as `/console/data/paths` returns it. */
+export interface PathNode {
+  name: string;
+  val?: string[];
+  child?: Record<string, PathNode>;
+}
 
 export interface FakeState {
   appState: { topState: string; state: string; msg?: string; progress?: number };
@@ -8,13 +15,21 @@ export interface FakeState {
   consoleInformation: Record<string, unknown>;
   /** Parameter values by data path, in "val" format. */
   values: Record<string, number | boolean | string>;
+  /** The parameter tree served by `/console/data/paths`. */
+  paths?: PathNode;
+  /** `definitions2` answers by parameter path, without the `{"value": ...}` envelope. */
+  definitions?: Record<string, unknown>;
+  /** The `name` that `/console/data/paths/{path}` answers for a parameter (a leaf of the tree). */
+  leafNames?: Record<string, string>;
 }
 
 export interface FakeMixingStation {
   port: number;
   state: FakeState;
-  /** Subscriptions currently open, as "<format>:<pattern>". */
+  /** Subscriptions currently open on any connection, as "<format>:<pattern>". */
   activeSubscriptions(): string[];
+  /** Changes a value as someone at the console would, pushing it to matching subscriptions. */
+  setValue(path: string, value: number | boolean | string): void;
   close(): Promise<void>;
 }
 
@@ -24,29 +39,73 @@ function matches(pattern: string, path: string): boolean {
   return p.length === s.length && p.every((segment, i) => segment === '*' || segment === s[i]);
 }
 
+/** The node at a path of the tree, or undefined. */
+function nodeAt(root: PathNode | undefined, path: string): PathNode | undefined {
+  let node = root;
+  for (const segment of path.split('.')) node = node?.child?.[segment];
+  return node;
+}
+
+/** True when the tree lists the path as a parameter (a `val` entry of its parent). */
+function isLeaf(root: PathNode | undefined, path: string): boolean {
+  const cut = path.lastIndexOf('.');
+  return cut > 0 && (nodeAt(root, path.slice(0, cut))?.val ?? []).includes(path.slice(cut + 1));
+}
+
 /** A stand-in for Mixing Station Desktop's REST and WebSocket API, serving the given state. */
 export async function startFakeMixingStation(initial: FakeState): Promise<FakeMixingStation> {
   const state: FakeState = structuredClone(initial);
-  const subscriptions = new Set<string>();
+  // Like the real app (3.2.4): subscriptions are kept per connection and keyed by the exact pattern;
+  // subscribing again to the same pattern replaces its format.
+  const subscriptions = new Map<WebSocket, Map<string, string>>();
 
   const http: Server = createServer((req, res) => {
     const send = (status: number, body: unknown) => {
       res.writeHead(status, { 'content-type': 'application/json' });
       res.end(JSON.stringify(body));
     };
+    const notFound = () => send(404, { errorMsg: 'No data found at path' });
     const url = req.url ?? '';
     if (req.method !== 'GET') return send(405, { errorMsg: 'Method not allowed' });
     if (url === '/app/state') return send(200, state.appState);
     if (state.appState.topState !== 'connected') return send(500, { errorMsg: 'No mixer connected' });
     if (url === '/app/mixers/current') return send(200, state.mixer);
     if (url === '/console/information') return send(200, state.consoleInformation);
+    if (url === '/console/data/paths') return state.paths ? send(200, state.paths) : notFound();
+
+    const subtree = /^\/console\/data\/paths\/(.+)$/.exec(url);
+    if (subtree) {
+      const path = decodeURIComponent(subtree[1]!);
+      const node = nodeAt(state.paths, path);
+      if (node) return send(200, node);
+      const leafName = state.leafNames?.[path];
+      return leafName !== undefined ? send(200, { name: leafName }) : notFound();
+    }
+
+    const definition = /^\/console\/data\/definitions2\/(.+)$/.exec(url);
+    if (definition) {
+      const path = decodeURIComponent(definition[1]!);
+      if (nodeAt(state.paths, path)) return send(200, { node: {} });
+      const value = state.definitions?.[path];
+      return value !== undefined && isLeaf(state.paths, path) ? send(200, { value }) : notFound();
+    }
+
     const value = /^\/console\/data\/get\/(.+)\/(val|norm)$/.exec(url);
-    if (value && value[1]! in state.values) return send(200, { fade: 0, format: value[2], value: state.values[value[1]!] });
-    return send(404, { errorMsg: 'No data found at path' });
+    const valuePath = value && decodeURIComponent(value[1]!);
+    if (valuePath && valuePath in state.values) {
+      return send(200, { fade: 0, format: value[2], value: state.values[valuePath] });
+    }
+    return notFound();
   });
+
+  const push = (socket: WebSocket, path: string, format: string, value: unknown) =>
+    socket.send(JSON.stringify({ path: `/console/data/get/${path}`, method: 'GET', body: { fade: 0, format, value } }));
 
   const wss = new WebSocketServer({ server: http });
   wss.on('connection', (socket) => {
+    const mine = new Map<string, string>();
+    subscriptions.set(socket, mine);
+    socket.on('close', () => subscriptions.delete(socket));
     socket.on('message', (raw) => {
       const message = JSON.parse(raw.toString()) as { path: string; method: string; body: { path: string; format: string } };
       const reply = (body: unknown, error: string | null = null) =>
@@ -54,15 +113,15 @@ export async function startFakeMixingStation(initial: FakeState): Promise<FakeMi
 
       if (message.path === '/console/data/subscribe') {
         const { path: pattern, format } = message.body;
-        // Like the real app (3.2.4), a subscription is never acknowledged: only the values arrive,
-        // on /console/data/get/<path> with the format in the body, not in the path.
-        subscriptions.add(`${format}:${pattern}`);
-        for (const [path, value] of Object.entries(state.values)) {
-          if (!matches(pattern, path)) continue;
-          socket.send(JSON.stringify({ path: `/console/data/get/${path}`, method: 'GET', body: { fade: 0, format, value } }));
-        }
+        // Never acknowledged: only the values arrive, on /console/data/get/<path> with the format in the body.
+        // A path that an earlier pattern of this connection already covers gets no second value.
+        const covered = (path: string) => [...mine.keys()].some((other) => matches(other, path));
+        const fresh = Object.entries(state.values).filter(([path]) => matches(pattern, path) && !covered(path));
+        mine.set(pattern, format);
+        for (const [path, value] of fresh) push(socket, path, format, value);
       } else if (message.path === '/console/data/unsubscribe') {
-        subscriptions.delete(`${message.body.format}:${message.body.path}`);
+        // Only the exact pattern used to subscribe removes a subscription.
+        mine.delete(message.body.path);
       } else {
         reply(null, `Unknown path ${message.path}`);
       }
@@ -73,7 +132,16 @@ export async function startFakeMixingStation(initial: FakeState): Promise<FakeMi
   return {
     port: (http.address() as AddressInfo).port,
     state,
-    activeSubscriptions: () => [...subscriptions],
+    activeSubscriptions: () =>
+      [...subscriptions.values()].flatMap((mine) => [...mine].map(([pattern, format]) => `${format}:${pattern}`)),
+    setValue(path, value) {
+      state.values[path] = value;
+      // One update per connection, even when several of its patterns match the path.
+      for (const [socket, mine] of subscriptions) {
+        const match = [...mine].find(([pattern]) => matches(pattern, path));
+        if (match) push(socket, path, match[1], value);
+      }
+    },
     close: async () => {
       for (const client of wss.clients) client.terminate();
       await new Promise<void>((resolve) => wss.close(() => resolve()));

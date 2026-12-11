@@ -1,6 +1,11 @@
 import type { Config } from '../config.js';
 import { MixingStationError, unreachableError } from '../errors.js';
 
+/** Encodes a data path for a URL. Segments may hold characters such as "+" (`ch.0.headamp.+48v`). */
+export function encodePath(path: string): string {
+  return path.split('.').map(encodeURIComponent).join('.');
+}
+
 /** Thin REST client for Mixing Station Desktop. Every failure becomes a {@link MixingStationError}. */
 export class MixingStationHttp {
   constructor(
@@ -33,6 +38,7 @@ export class MixingStationHttp {
     if (!response.ok) {
       throw new MixingStationError(
         `Mixing Station rejected GET ${path} with HTTP ${response.status}${describeErrorBody(text)}.`,
+        response.status,
       );
     }
     if (text.trim() === '') return undefined as T;
