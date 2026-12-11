@@ -36,6 +36,7 @@ The app serves its own endpoint list at `http://<host>:<port>` once REST is enab
 ## WebSocket
 
 - Messages use `{"path", "method", "body"}`. Replies carry no request ID.
+- The app closes a WebSocket that carries no frame in either direction for 30 s, with code 1001 and reason `Connection Idle Timeout`, even while subscriptions are open. Pushed updates and client pings both reset the timer; the server pings every 10 s.
 - `POST /console/data/subscribe` with `{"path": "ch.*.mix.lvl", "format": "val"}` gets **no acknowledgement**, not even for a pattern that matches nothing. The current values arrive about 200 ms later, all within about 60 ms.
 - Updates arrive on `/console/data/get/{path}` (for example `/console/data/get/ch.0.mix.lvl`) with `{"fade": 0, "format": "val", "value": -90}`. The format is in the body, **not** in the path.
 - `POST /console/data/unsubscribe` with the same `path` and `format` stops updates and gets no acknowledgement either.
