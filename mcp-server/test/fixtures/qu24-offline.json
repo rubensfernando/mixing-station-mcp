@@ -1,0 +1,619 @@
+{
+  "appState": {
+    "msg": "",
+    "progress": 0,
+    "state": "connected",
+    "topState": "connected"
+  },
+  "mixer": {
+    "consoleId": 1,
+    "models": [
+      "Qu16",
+      "Qu24",
+      "Qu32",
+      "QuPac",
+      "QuSB"
+    ],
+    "currentModelId": 1,
+    "supportedHardwareModels": [
+      "Qu16",
+      "Qu24",
+      "Qu32",
+      "QuPac",
+      "QuSB"
+    ],
+    "manufacturerId": 1,
+    "name": "Qu (old)",
+    "hs": false,
+    "currentModel": "Qu24",
+    "canSearch": true,
+    "modelEnums": [
+      {
+        "name": "Qu16",
+        "id": 0
+      },
+      {
+        "name": "Qu24",
+        "id": 1
+      },
+      {
+        "name": "Qu32",
+        "id": 2
+      },
+      {
+        "name": "QuPac",
+        "id": 3
+      },
+      {
+        "name": "QuSB",
+        "id": 4
+      }
+    ],
+    "manufacturer": "Allen&Heath"
+  },
+  "consoleInformation": {
+    "totalChannels": 51,
+    "channelColors": [
+      {
+        "name": "Black",
+        "styleClass": "mixer-black"
+      },
+      {
+        "name": "Red",
+        "styleClass": "mixer-red"
+      },
+      {
+        "name": "Green",
+        "styleClass": "mixer-green"
+      },
+      {
+        "name": "Yellow",
+        "styleClass": "mixer-yellow"
+      },
+      {
+        "name": "Blue",
+        "styleClass": "mixer-blue"
+      },
+      {
+        "name": "Magenta",
+        "styleClass": "mixer-magenta"
+      },
+      {
+        "name": "Cyan",
+        "styleClass": "mixer-cyan"
+      },
+      {
+        "name": "White",
+        "styleClass": "mixer-white"
+      },
+      {
+        "name": "Black Inv",
+        "styleClass": "mixer-black-inv"
+      },
+      {
+        "name": "Red Inv",
+        "styleClass": "mixer-red-inv"
+      },
+      {
+        "name": "Green Inv",
+        "styleClass": "mixer-green-inv"
+      },
+      {
+        "name": "Yellow Inv",
+        "styleClass": "mixer-yellow-inv"
+      },
+      {
+        "name": "Blue Inv",
+        "styleClass": "mixer-blue-inv"
+      },
+      {
+        "name": "Magenta Inv",
+        "styleClass": "mixer-magenta-inv"
+      },
+      {
+        "name": "Cyan Inv",
+        "styleClass": "mixer-cyan-inv"
+      },
+      {
+        "name": "White Inv",
+        "styleClass": "mixer-white-inv"
+      },
+      {
+        "name": "Gray",
+        "styleClass": "mixer-gray"
+      },
+      {
+        "name": "Orange",
+        "styleClass": "mixer-orange"
+      },
+      {
+        "name": "Purple",
+        "styleClass": "mixer-purple"
+      }
+    ],
+    "channelTypes": [
+      {
+        "offset": 0,
+        "stereo": false,
+        "name": "Input",
+        "count": 24,
+        "signalTargets": [
+          {
+            "count": 4,
+            "channelType": {
+              "stereo": false,
+              "type": 4
+            }
+          },
+          {
+            "count": 3,
+            "channelType": {
+              "stereo": true,
+              "type": 4
+            }
+          },
+          {
+            "count": 2,
+            "channelType": {
+              "stereo": true,
+              "type": 5
+            }
+          },
+          {
+            "count": 4,
+            "channelType": {
+              "stereo": false,
+              "type": 2
+            }
+          }
+        ],
+        "shortName": "Ch",
+        "type": 0
+      },
+      {
+        "offset": 24,
+        "stereo": true,
+        "name": "Aux",
+        "count": 3,
+        "signalTargets": [
+          {
+            "count": 4,
+            "channelType": {
+              "stereo": false,
+              "type": 4
+            }
+          },
+          {
+            "count": 3,
+            "channelType": {
+              "stereo": true,
+              "type": 4
+            }
+          },
+          {
+            "count": 2,
+            "channelType": {
+              "stereo": true,
+              "type": 5
+            }
+          },
+          {
+            "count": 4,
+            "channelType": {
+              "stereo": false,
+              "type": 2
+            }
+          }
+        ],
+        "shortName": "Aux",
+        "type": 1
+      },
+      {
+        "offset": 27,
+        "stereo": true,
+        "name": "FX Return",
+        "count": 4,
+        "signalTargets": [
+          {
+            "count": 4,
+            "channelType": {
+              "stereo": false,
+              "type": 4
+            }
+          },
+          {
+            "count": 3,
+            "channelType": {
+              "stereo": true,
+              "type": 4
+            }
+          },
+          {
+            "count": 2,
+            "channelType": {
+              "stereo": true,
+              "type": 5
+            }
+          },
+          {
+            "count": 4,
+            "channelType": {
+              "stereo": false,
+              "type": 2
+            }
+          }
+        ],
+        "shortName": "FxRet",
+        "type": 3
+      },
+      {
+        "offset": 31,
+        "stereo": false,
+        "name": "Mix",
+        "count": 4,
+        "signalTargets": [
+          {
+            "count": 2,
+            "channelType": {
+              "stereo": true,
+              "type": 7
+            }
+          }
+        ],
+        "shortName": "Mix",
+        "type": 4
+      },
+      {
+        "offset": 35,
+        "stereo": true,
+        "name": "St Mix",
+        "count": 3,
+        "signalTargets": [
+          {
+            "count": 2,
+            "channelType": {
+              "stereo": true,
+              "type": 7
+            }
+          }
+        ],
+        "monoParent": {
+          "offset": 31,
+          "stereo": false,
+          "name": "Mix",
+          "count": 4,
+          "signalTargets": [
+            {
+              "count": 2,
+              "channelType": {
+                "stereo": true,
+                "type": 7
+              }
+            }
+          ],
+          "shortName": "Mix",
+          "type": 4
+        },
+        "shortName": "StMix",
+        "type": 4
+      },
+      {
+        "offset": 38,
+        "stereo": true,
+        "name": "St Group",
+        "count": 2,
+        "signalTargets": [
+          {
+            "count": 4,
+            "channelType": {
+              "stereo": false,
+              "type": 4
+            }
+          },
+          {
+            "count": 3,
+            "channelType": {
+              "stereo": true,
+              "type": 4
+            }
+          },
+          {
+            "count": 2,
+            "channelType": {
+              "stereo": true,
+              "type": 5
+            }
+          },
+          {
+            "count": 4,
+            "channelType": {
+              "stereo": false,
+              "type": 2
+            }
+          },
+          {
+            "count": 2,
+            "channelType": {
+              "stereo": true,
+              "type": 7
+            }
+          }
+        ],
+        "shortName": "StGrp",
+        "type": 5
+      },
+      {
+        "offset": 40,
+        "stereo": false,
+        "name": "FX Send",
+        "count": 4,
+        "signalTargets": [],
+        "shortName": "FxSnd",
+        "type": 2
+      },
+      {
+        "offset": 44,
+        "stereo": true,
+        "name": "St Matrix",
+        "count": 2,
+        "signalTargets": [],
+        "shortName": "StMtx",
+        "type": 7
+      },
+      {
+        "offset": 46,
+        "stereo": false,
+        "name": "Main",
+        "count": 1,
+        "signalTargets": [
+          {
+            "count": 2,
+            "channelType": {
+              "stereo": true,
+              "type": 7
+            }
+          }
+        ],
+        "shortName": "Main",
+        "type": 6
+      },
+      {
+        "offset": 47,
+        "stereo": false,
+        "name": "DCA",
+        "count": 4,
+        "signalTargets": [],
+        "shortName": "DCA",
+        "type": 8
+      }
+    ],
+    "rtaFrequencies": [
+      20,
+      25,
+      31.5,
+      40,
+      50,
+      63,
+      80,
+      100,
+      125,
+      160,
+      200,
+      250,
+      315,
+      400,
+      500,
+      630,
+      800,
+      1000,
+      1250,
+      1600,
+      2000,
+      2500,
+      3150,
+      4000,
+      5000,
+      6300,
+      8000,
+      10000,
+      12500,
+      16000,
+      20000
+    ],
+    "dbfsOffset": 18
+  },
+  "values": {
+    "ch.0.cfg.name": "Kick",
+    "ch.0.mix.lvl": -5.0390625,
+    "ch.0.mix.on": true,
+    "ch.0.mix.pan": -9.999998,
+    "ch.1.cfg.name": "Snare",
+    "ch.1.mix.lvl": -12.558594,
+    "ch.1.mix.on": false,
+    "ch.1.mix.pan": 0,
+    "ch.2.cfg.name": "Vox",
+    "ch.2.mix.lvl": -0.078125,
+    "ch.2.mix.on": true,
+    "ch.2.mix.pan": 20,
+    "ch.3.cfg.name": "",
+    "ch.3.mix.lvl": -90,
+    "ch.3.mix.on": false,
+    "ch.3.mix.pan": 0,
+    "ch.4.cfg.name": "",
+    "ch.4.mix.lvl": -90,
+    "ch.4.mix.on": false,
+    "ch.4.mix.pan": 0,
+    "ch.5.cfg.name": "",
+    "ch.5.mix.lvl": -90,
+    "ch.5.mix.on": false,
+    "ch.5.mix.pan": 0,
+    "ch.6.cfg.name": "",
+    "ch.6.mix.lvl": -90,
+    "ch.6.mix.on": false,
+    "ch.6.mix.pan": 0,
+    "ch.7.cfg.name": "",
+    "ch.7.mix.lvl": -90,
+    "ch.7.mix.on": false,
+    "ch.7.mix.pan": 0,
+    "ch.8.cfg.name": "",
+    "ch.8.mix.lvl": -90,
+    "ch.8.mix.on": false,
+    "ch.8.mix.pan": 0,
+    "ch.9.cfg.name": "",
+    "ch.9.mix.lvl": -90,
+    "ch.9.mix.on": false,
+    "ch.9.mix.pan": 0,
+    "ch.10.cfg.name": "",
+    "ch.10.mix.lvl": -90,
+    "ch.10.mix.on": false,
+    "ch.10.mix.pan": 0,
+    "ch.11.cfg.name": "",
+    "ch.11.mix.lvl": -90,
+    "ch.11.mix.on": false,
+    "ch.11.mix.pan": 0,
+    "ch.12.cfg.name": "",
+    "ch.12.mix.lvl": -90,
+    "ch.12.mix.on": false,
+    "ch.12.mix.pan": 0,
+    "ch.13.cfg.name": "",
+    "ch.13.mix.lvl": -90,
+    "ch.13.mix.on": false,
+    "ch.13.mix.pan": 0,
+    "ch.14.cfg.name": "",
+    "ch.14.mix.lvl": -90,
+    "ch.14.mix.on": false,
+    "ch.14.mix.pan": 0,
+    "ch.15.cfg.name": "",
+    "ch.15.mix.lvl": -90,
+    "ch.15.mix.on": false,
+    "ch.15.mix.pan": 0,
+    "ch.16.cfg.name": "",
+    "ch.16.mix.lvl": -90,
+    "ch.16.mix.on": false,
+    "ch.16.mix.pan": 0,
+    "ch.17.cfg.name": "",
+    "ch.17.mix.lvl": -90,
+    "ch.17.mix.on": false,
+    "ch.17.mix.pan": 0,
+    "ch.18.cfg.name": "",
+    "ch.18.mix.lvl": -90,
+    "ch.18.mix.on": false,
+    "ch.18.mix.pan": 0,
+    "ch.19.cfg.name": "",
+    "ch.19.mix.lvl": -90,
+    "ch.19.mix.on": false,
+    "ch.19.mix.pan": 0,
+    "ch.20.cfg.name": "",
+    "ch.20.mix.lvl": -90,
+    "ch.20.mix.on": false,
+    "ch.20.mix.pan": 0,
+    "ch.21.cfg.name": "",
+    "ch.21.mix.lvl": -90,
+    "ch.21.mix.on": false,
+    "ch.21.mix.pan": 0,
+    "ch.22.cfg.name": "",
+    "ch.22.mix.lvl": -90,
+    "ch.22.mix.on": false,
+    "ch.22.mix.pan": 0,
+    "ch.23.cfg.name": "",
+    "ch.23.mix.lvl": -90,
+    "ch.23.mix.on": false,
+    "ch.23.mix.pan": 0,
+    "ch.24.cfg.name": "Vox",
+    "ch.24.mix.lvl": -90,
+    "ch.24.mix.on": true,
+    "ch.24.mix.pan": 0,
+    "ch.25.cfg.name": "",
+    "ch.25.mix.lvl": -90,
+    "ch.25.mix.on": false,
+    "ch.25.mix.pan": 0,
+    "ch.26.cfg.name": "",
+    "ch.26.mix.lvl": -90,
+    "ch.26.mix.on": false,
+    "ch.26.mix.pan": 0,
+    "ch.27.cfg.name": "",
+    "ch.27.mix.lvl": -90,
+    "ch.27.mix.on": false,
+    "ch.27.mix.pan": 0,
+    "ch.28.cfg.name": "",
+    "ch.28.mix.lvl": -90,
+    "ch.28.mix.on": false,
+    "ch.28.mix.pan": 0,
+    "ch.29.cfg.name": "",
+    "ch.29.mix.lvl": -90,
+    "ch.29.mix.on": false,
+    "ch.29.mix.pan": 0,
+    "ch.30.cfg.name": "",
+    "ch.30.mix.lvl": -90,
+    "ch.30.mix.on": false,
+    "ch.30.mix.pan": 0,
+    "ch.31.cfg.name": "",
+    "ch.31.mix.lvl": -90,
+    "ch.31.mix.on": false,
+    "ch.32.cfg.name": "",
+    "ch.32.mix.lvl": -90,
+    "ch.32.mix.on": false,
+    "ch.33.cfg.name": "",
+    "ch.33.mix.lvl": -90,
+    "ch.33.mix.on": false,
+    "ch.34.cfg.name": "",
+    "ch.34.mix.lvl": -90,
+    "ch.34.mix.on": false,
+    "ch.35.cfg.name": "",
+    "ch.35.mix.lvl": -90,
+    "ch.35.mix.on": false,
+    "ch.35.mix.pan": 0,
+    "ch.36.cfg.name": "",
+    "ch.36.mix.lvl": -90,
+    "ch.36.mix.on": false,
+    "ch.36.mix.pan": 0,
+    "ch.37.cfg.name": "",
+    "ch.37.mix.lvl": -90,
+    "ch.37.mix.on": false,
+    "ch.37.mix.pan": 0,
+    "ch.38.cfg.name": "",
+    "ch.38.mix.lvl": -90,
+    "ch.38.mix.on": false,
+    "ch.38.mix.pan": 0,
+    "ch.39.cfg.name": "",
+    "ch.39.mix.lvl": -90,
+    "ch.39.mix.on": false,
+    "ch.39.mix.pan": 0,
+    "ch.40.cfg.name": "",
+    "ch.40.mix.lvl": -90,
+    "ch.40.mix.on": false,
+    "ch.41.cfg.name": "",
+    "ch.41.mix.lvl": -90,
+    "ch.41.mix.on": false,
+    "ch.42.cfg.name": "",
+    "ch.42.mix.lvl": -90,
+    "ch.42.mix.on": false,
+    "ch.43.cfg.name": "",
+    "ch.43.mix.lvl": -90,
+    "ch.43.mix.on": false,
+    "ch.44.cfg.name": "",
+    "ch.44.mix.lvl": -90,
+    "ch.44.mix.on": false,
+    "ch.44.mix.pan": 0,
+    "ch.45.cfg.name": "",
+    "ch.45.mix.lvl": -90,
+    "ch.45.mix.on": false,
+    "ch.45.mix.pan": 0,
+    "ch.46.cfg.name": "PA",
+    "ch.46.mix.lvl": -2.0000005,
+    "ch.46.mix.on": true,
+    "ch.46.mix.pan": 0,
+    "ch.47.cfg.name": "",
+    "ch.47.mix.lvl": -90,
+    "ch.47.mix.on": false,
+    "ch.48.cfg.name": "",
+    "ch.48.mix.lvl": -90,
+    "ch.48.mix.on": false,
+    "ch.49.cfg.name": "",
+    "ch.49.mix.lvl": -90,
+    "ch.49.mix.on": false,
+    "ch.50.cfg.name": "",
+    "ch.50.mix.lvl": -90,
+    "ch.50.mix.on": false
+  }
+}
