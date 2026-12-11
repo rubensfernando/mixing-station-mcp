@@ -1,0 +1,22 @@
+# Yamaha TF1
+
+As reported by Mixing Station 3.2.4 in **offline mode** (series "TF", model `TF1`). 69 channels in total. A guide only: the server reads the layout from the connected console. Not compared with a real console: offline mode may not expose everything hardware does.
+
+| Type | `shortName` | Indices | Count | Stereo | Pan |
+| --- | --- | --- | --- | --- | --- |
+| Input | Ch | 0-31 | 32 | No | Yes |
+| Aux | Aux | 32-35 | 4 | No | Yes |
+| FX Return | FxRet | 36-39 | 4 | No | Yes |
+| Mix | Mix | 40-47 | 8 | No | No |
+| St Mix | StMix | 48-53 | 6 | Yes | No |
+| Main | Main | 54-55 | 2 | No | Yes |
+| Sub | Sub | 56 | 1 | No | No |
+| Matrix | Mtx | 57-60 | 4 | No | No |
+| DCA | DCA | 61-68 | 8 | No | No |
+
+- Fader range: -90 to +10 dB; -90 is the bottom.
+- Pan range: -63 to 63, 0 at center, no unit. 42 of 69 channels have pan.
+- Channel names: ASCII text, Max length 8.
+- High-pass filter: `ch.<index>.preamp.filter.0.freq` ("Lowcut", 20 to 600, unit `"Hz"` with no leading space) and `.on`.
+- Definition types on channel 1: boolean, enum, float, string.
+- Top of the parameter tree: `ch`, `fx`, `headamp`, `mutegrp`, `routing`.
