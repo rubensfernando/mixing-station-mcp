@@ -15,8 +15,8 @@ export interface Harness {
 }
 
 /** Connects an in-memory MCP client to a server that talks to Mixing Station on the given port. */
-export async function connectHarness(port: number, timeoutMs = 2000): Promise<Harness> {
-  const { server, close } = createMixingStationServer({ host: '127.0.0.1', port, timeoutMs });
+export async function connectHarness(port: number, timeoutMs = 2000, keepAliveMs?: number): Promise<Harness> {
+  const { server, close } = createMixingStationServer({ host: '127.0.0.1', port, timeoutMs }, { keepAliveMs });
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
   await server.connect(serverTransport);
   const client = new Client({ name: 'test-client', version: '0.0.0' });

@@ -2,7 +2,7 @@
 
 Facts observed against Mixing Station Desktop 3.2.4 (build 797) with an offline Allen & Heath Qu-24. Each fact was confirmed against the running app, not taken from documentation. When a fact turns out wrong or changes in a new version, update it here.
 
-The app serves its own endpoint list at `http://<host>:<port>` once REST is enabled. The [public documentation](https://mixingstation.app/ms-docs/use-cases/apis/) covers concepts, metering, and app states only.
+The app serves its own endpoint list at `http://<host>:<port>` once REST is enabled, and an OpenAPI description at `/openapi.json`. The [public documentation](https://mixingstation.app/ms-docs/use-cases/apis/) covers concepts, metering, and app states only.
 
 ## Network and access
 
@@ -20,14 +20,31 @@ The app serves its own endpoint list at `http://<host>:<port>` once REST is enab
 | Same, unknown path | HTTP 404, `{"errorMsg": "No data found at path"}` |
 | `POST /console/data/set/{path}/val` with `{"value": ...}` | The **applied** value, after the console quantizes it: `-5` becomes `-5.0390625`. |
 | `GET /console/data/definitions2/{path}` | `{"value": {"type": "float", "unit": " dB", "min": -90.0, "max": 10.0, "delta": 0.04, "title": "Level", "tap": false}}`. Strings carry `constraints` instead, such as `["ASCII text", "Max length 6"]`. |
+| Same, on a branch such as `ch.0.preamp` | `{"node": {}}` |
+| `GET /console/data/definitions/{path}` | An older shape: `{"definitions": {"<path>": {"definition": {...}}}}`, without `title`. |
+| `GET /console/data/paths` | The whole parameter tree (about 200 KB on the Qu-24). Each node is `{"name", "val", "child"}`: `name` is a display title, often empty; `val` lists the parameters directly under it; `child` maps each segment to a sub-node. Keys come in no particular order. |
+| `GET /console/data/paths/{path}` | The node at `path`. On a parameter it answers only its display name, such as `{"name": "Fader"}` for `ch.0.mix.lvl`. Unknown paths answer HTTP 404. The Qu-24 tree has no empty branches. |
+| `GET /console/data/get/{path}/str` | Accepted too; on `ch.0.preamp.filter.0.freq` it answers the same number as `val`. |
+
+### Parameter definitions
+
+- `type` is `float`, `boolean`, `enum`, or `string` on the Qu-24. Floats carry `min` and `max`; enums carry `enums`, a list of `{"id", "name"}`; strings carry `constraints`; booleans carry only `type`.
+- `unit` has a leading space (`" dB"`) and is often missing: frequencies, times, Q, and pan have none. `ch.0.preamp.filter.0.freq` is `{"type": "float", "min": 20.0, "max": 2000.0, "delta": 1.0, "title": "Lowcut", "tap": false}`.
+- Type and range come only from the definition: a value of `-5` is a JSON integer even on a float parameter.
+- Path segments can hold characters that need URL encoding: `ch.0.headamp.+48v` must be sent as `ch.0.headamp.%2B48v`.
 
 ## WebSocket
 
 - Messages use `{"path", "method", "body"}`. Replies carry no request ID.
+- The app closes a WebSocket that carries no frame in either direction for 30 s, with code 1001 and reason `Connection Idle Timeout`, even while subscriptions are open. Pushed updates and client pings both reset the timer; the server pings every 10 s.
 - `POST /console/data/subscribe` with `{"path": "ch.*.mix.lvl", "format": "val"}` gets **no acknowledgement**, not even for a pattern that matches nothing. The current values arrive about 200 ms later, all within about 60 ms.
 - Updates arrive on `/console/data/get/{path}` (for example `/console/data/get/ch.0.mix.lvl`) with `{"fade": 0, "format": "val", "value": -90}`. The format is in the body, **not** in the path.
 - `POST /console/data/unsubscribe` with the same `path` and `format` stops updates and gets no acknowledgement either.
 - `*` matches exactly one path segment.
+- While subscribed, every change is pushed, including a set to the value the parameter already has. On a connection that is already open, the current values arrive within about 20 ms.
+- Subscriptions belong to the connection and are keyed by the exact pattern. Unsubscribing with a different pattern that matches the same paths (`ch.0...` against `ch.*...`) removes nothing.
+- Two overlapping patterns in the same format deliver each update once, and the second pattern gets no initial value for the paths the first already covers.
+- Subscribing to the same path in another format replaces the format, and unsubscribing either format then stops the path entirely. Mixing formats on overlapping patterns once left updates flowing after both were unsubscribed: keep one format per connection at a time.
 
 ## Parameters
 
@@ -37,6 +54,7 @@ The app serves its own endpoint list at `http://<host>:<port>` once REST is enab
 | `ch.<index>.mix.lvl` | Fader level in dB. On the Qu-24: -90 to +10, where -90 is the bottom of the fader. |
 | `ch.<index>.mix.on` | `true` when the channel is **unmuted**. There is no `mix.mute`. |
 | `ch.<index>.mix.pan` | Pan on the console's own scale. On the Qu-24: -37 to +37, 0 at center, no unit. |
+| `ch.<index>.preamp.filter.0.freq` | High-pass filter frequency, titled "Lowcut", on the Qu-24 under the branch "Filter (HPF/LPF)": 20 to 2000, no unit in the definition. `ch.<index>.preamp.filter.0.on` switches it. |
 
 `<index>` is a global 0-based index across all channel types; each type's range comes from `offset` and `count` in `/console/information`. The Qu-24 layout is in [`../console-maps/qu24.md`](../console-maps/qu24.md).
 
@@ -48,3 +66,5 @@ The app serves its own endpoint list at `http://<host>:<port>` once REST is enab
 2. Set a few distinct values through `POST /console/data/set/...`, so the fixture includes named, unmuted, and panned channels. The values the tests expect are listed at the top of `mcp-server/test/qu24.test.ts`.
 3. Save the REST answers and the values received from the four subscriptions above.
 4. Restore the offline defaults: empty names, muted, -90 dB, pan 0.
+
+`mcp-server/test/fixtures/qu24-parameters.json` holds the parameter tree, the definitions of every Input 1 parameter, the display names of two parameters, and the high-pass filter values of every channel. It needs only GET requests: run `node scripts/capture-qu24-parameters.mjs > mcp-server/test/fixtures/qu24-parameters.json` with the console in offline mode at its defaults.

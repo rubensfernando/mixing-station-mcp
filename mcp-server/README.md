@@ -69,6 +69,16 @@ Add the server to `claude_desktop_config.json`, then restart Claude Desktop:
 | `list_channels` | Every channel with its label, number, index, and console name. Can filter by type. |
 | `get_channel` | Level, mute, and pan of one channel, selected by index or by name. |
 | `get_mix_overview` | Level, mute, and pan of every channel in one call. Can filter by type. |
+| `browse_parameters` | One level of the console's parameter tree: the parameters and branches under a path. Browsing `ch` labels every channel. |
+| `describe_parameter` | Type, unit, range, enum values, or string constraints of one parameter, from its definition. |
+| `read_parameters` | Current values of up to 20 paths in one call. `*` stands for one path segment, so `ch.*.mix.lvl` reads every fader. At most 500 values per answer. |
+| `watch_parameters` | Watches parameters for 1 to 45 seconds and reports what changed, from what to what. Other tools wait until it ends. |
+
+### Exploring parameters
+
+The parameter tree differs from console to console, so explore it instead of guessing paths: `browse_parameters` without a path, then down one branch at a time; `describe_parameter` on a parameter before reading it. On an Allen & Heath Qu-24, for example, Input 1's high-pass filter frequency is `ch.0.preamp.filter.0.freq`.
+
+Values come in real units by default (`"format": "val"`); `"format": "norm"` gives them normalized from 0 to 1. Some definitions carry no unit (frequencies and pan on the Qu-24), and `describe_parameter` then reports `"unit": null`.
 
 ### Channel numbering
 

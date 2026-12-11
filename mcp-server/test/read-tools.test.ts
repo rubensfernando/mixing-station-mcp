@@ -29,11 +29,15 @@ async function closedPort(): Promise<number> {
 describe('read-only tools', () => {
   it('exposes only read tools', async () => {
     expect(await mcp.listToolNames()).toEqual([
+      'browse_parameters',
+      'describe_parameter',
       'get_channel',
       'get_console_info',
       'get_mix_overview',
       'get_status',
       'list_channels',
+      'read_parameters',
+      'watch_parameters',
     ]);
   });
 
