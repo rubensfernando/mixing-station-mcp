@@ -6,6 +6,7 @@ Writes can reach a live PA: a wrong value means feedback or silence in front of 
 
 ## Where things are
 
+- Every piece of work starts with a Shape Issue, before any branch or code, however small the task: small tasks are Shapes with `appetite::small`. When the user asks for work that has no Issue yet, shape it first with the `shaping` skill.
 - Work and decisions live in GitHub Issues labeled `shape` (`gh issue list --label shape`). Read the Issue before starting work on it, and record new decisions there rather than in repository files. To shape new work, use the `shaping` skill (`.claude/skills/shaping/SKILL.md`).
 - Keep each change inside its Shape. When you find a problem outside that scope, open a new Issue with `gh` instead of fixing it in the current change: describe what you saw and how to reproduce it, and link the Issue you were working on. Use the `shaping` skill when the problem needs shaping. When the finding belongs to an existing Shape, comment on that Issue instead.
 - API reference: the running app serves its own at `http://localhost:8080`. The [public docs](https://mixingstation.app/ms-docs/use-cases/apis/) cover only concepts, metering, and app states. What the project learns about the API goes in `reference/mixing-station-api/`.
