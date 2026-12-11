@@ -1,0 +1,31 @@
+{
+  "name": "mixing-station-mcp",
+  "version": "0.1.0",
+  "description": "Unofficial MCP server for controlling digital mixing consoles through Mixing Station Desktop.",
+  "type": "module",
+  "private": true,
+  "bin": {
+    "mixing-station-mcp": "dist/index.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "start": "node dist/index.js"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/server": "^2.5.0",
+    "ws": "^8.23.2",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/client": "^2.5.0",
+    "@types/node": "^26.6.12",
+    "@types/ws": "^8.18.2",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}

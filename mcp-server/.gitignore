@@ -1,0 +1,4 @@
+node_modules/
+dist/
+# Keep tests tracked even when a global gitignore excludes test/ folders.
+!test/
