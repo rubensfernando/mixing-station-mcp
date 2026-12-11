@@ -269,3 +269,15 @@ describe('watch_parameters', () => {
     }
   });
 });
+
+describe('mute state in the generic parameter tools', () => {
+  it.each(['read_parameters', 'watch_parameters', 'describe_parameter'])(
+    '%s explains that mix.on false means muted, without inverting every "on"',
+    async (tool) => {
+      const description = (await mcp.toolDescriptions())[tool]!;
+      expect(description).toContain('"mix.on" is true when the channel is unmuted and false when it is muted');
+      expect(description).toContain('get_channel and get_mix_overview report "muted" directly');
+      expect(description).toContain('Other "on" parameters, such as "preamp.filter.0.on", are true when enabled');
+    },
+  );
+});

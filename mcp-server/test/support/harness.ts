@@ -11,6 +11,8 @@ export interface ToolCall {
 export interface Harness {
   call(name: string, args?: Record<string, unknown>): Promise<ToolCall>;
   listToolNames(): Promise<string[]>;
+  /** Description of each tool, by name. */
+  toolDescriptions(): Promise<Record<string, string>>;
   close(): Promise<void>;
 }
 
@@ -34,6 +36,9 @@ export async function connectHarness(port: number, timeoutMs = 2000, keepAliveMs
     },
     async listToolNames() {
       return (await client.listTools()).tools.map((t) => t.name).sort();
+    },
+    async toolDescriptions() {
+      return Object.fromEntries((await client.listTools()).tools.map((t) => [t.name, t.description ?? '']));
     },
     async close() {
       await client.close();
