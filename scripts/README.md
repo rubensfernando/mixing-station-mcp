@@ -2,4 +2,4 @@
 
 | Script | What it does |
 | --- | --- |
-| `capture-qu24-parameters.mjs` | Captures the parameter tree, Input 1 definitions, and high-pass filter values from a running Mixing Station, for `mcp-server/test/fixtures/qu24-parameters.json`. Read-only. |
+| `capture-console.mjs` | Captures a test fixture from the console Mixing Station has open: app state, mixer, console information, parameter tree, channel 1 definitions, and the values the tests read. `--prepare` first sets distinct values on channels 1 to 3, in offline mode only. |

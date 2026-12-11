@@ -9,7 +9,7 @@ function fixture<T>(name: string): T {
 
 /**
  * Mixing Station 3.2.4 with an offline Allen & Heath Qu-24. qu24-offline.json is described in
- * qu24.test.ts; qu24-parameters.json comes from scripts/capture-qu24-parameters.mjs with every
+ * qu24.test.ts; qu24-parameters.json came from an earlier Qu-24-only capture script, with every
  * parameter at its offline default (high-pass filters off at 20).
  */
 const offline = fixture<FakeState>('qu24-offline.json');
