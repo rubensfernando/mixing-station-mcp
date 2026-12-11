@@ -52,8 +52,19 @@ function isLeaf(root: PathNode | undefined, path: string): boolean {
   return cut > 0 && (nodeAt(root, path.slice(0, cut))?.val ?? []).includes(path.slice(cut + 1));
 }
 
+export interface FakeOptions {
+  /**
+   * Like the real app (3.2.4), a WebSocket with no frame in either direction for this long is closed
+   * with 1001 "Connection Idle Timeout". The real app waits 30 s.
+   */
+  idleTimeoutMs?: number;
+}
+
 /** A stand-in for Mixing Station Desktop's REST and WebSocket API, serving the given state. */
-export async function startFakeMixingStation(initial: FakeState): Promise<FakeMixingStation> {
+export async function startFakeMixingStation(
+  initial: FakeState,
+  { idleTimeoutMs = 30_000 }: FakeOptions = {},
+): Promise<FakeMixingStation> {
   const state: FakeState = structuredClone(initial);
   // Like the real app (3.2.4): subscriptions are kept per connection and keyed by the exact pattern;
   // subscribing again to the same pattern replaces its format.
@@ -98,15 +109,31 @@ export async function startFakeMixingStation(initial: FakeState): Promise<FakeMi
     return notFound();
   });
 
-  const push = (socket: WebSocket, path: string, format: string, value: unknown) =>
+  const idleTimers = new Map<WebSocket, NodeJS.Timeout>();
+  const traffic = (socket: WebSocket) => {
+    clearTimeout(idleTimers.get(socket));
+    idleTimers.set(
+      socket,
+      setTimeout(() => socket.close(1001, 'Connection Idle Timeout'), idleTimeoutMs),
+    );
+  };
+  const push = (socket: WebSocket, path: string, format: string, value: unknown) => {
+    traffic(socket);
     socket.send(JSON.stringify({ path: `/console/data/get/${path}`, method: 'GET', body: { fade: 0, format, value } }));
+  };
 
   const wss = new WebSocketServer({ server: http });
   wss.on('connection', (socket) => {
     const mine = new Map<string, string>();
     subscriptions.set(socket, mine);
-    socket.on('close', () => subscriptions.delete(socket));
+    traffic(socket);
+    socket.on('ping', () => traffic(socket));
+    socket.on('close', () => {
+      clearTimeout(idleTimers.get(socket));
+      subscriptions.delete(socket);
+    });
     socket.on('message', (raw) => {
+      traffic(socket);
       const message = JSON.parse(raw.toString()) as { path: string; method: string; body: { path: string; format: string } };
       const reply = (body: unknown, error: string | null = null) =>
         socket.send(JSON.stringify({ path: message.path, method: message.method, body, error }));

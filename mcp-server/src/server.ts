@@ -15,9 +15,14 @@ export interface MixingStationServer {
   close(): void;
 }
 
-export function createMixingStationServer(config: Config): MixingStationServer {
+export interface ServerOptions {
+  /** How often to ping Mixing Station so it does not close the WebSocket as idle. */
+  keepAliveMs?: number | undefined;
+}
+
+export function createMixingStationServer(config: Config, options: ServerOptions = {}): MixingStationServer {
   const http = new MixingStationHttp(config);
-  const socket = new MixingStationSocket(config);
+  const socket = new MixingStationSocket(config, options.keepAliveMs);
   const reader = new ConsoleReader(http, socket);
 
   const server = new McpServer(

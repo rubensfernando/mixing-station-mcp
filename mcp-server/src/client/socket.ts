@@ -52,7 +52,14 @@ export class MixingStationSocket {
   private queue: Promise<unknown> = Promise.resolve();
   private closed = false;
 
-  constructor(private readonly config: Config) {}
+  /**
+   * @param keepAliveMs How often to ping. Mixing Station closes a WebSocket that carries no frame in
+   * either direction for 30 s, even in the middle of a watch.
+   */
+  constructor(
+    private readonly config: Config,
+    private readonly keepAliveMs = 10_000,
+  ) {}
 
   get url(): string {
     return `ws://${this.config.host}:${this.config.port}`;
@@ -204,6 +211,8 @@ export class MixingStationSocket {
       const socket = new WebSocket(this.url, { handshakeTimeout: this.config.timeoutMs });
       let settled = false;
       socket.on('open', () => {
+        const keepAlive = setInterval(() => socket.ping(), this.keepAliveMs).unref();
+        socket.once('close', () => clearInterval(keepAlive));
         settled = true;
         this.socket = socket;
         resolve(socket);

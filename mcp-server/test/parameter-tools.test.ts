@@ -252,4 +252,20 @@ describe('watch_parameters', () => {
     expect(result.isError).toBe(true);
     expect(result.text).toMatch(/seconds/);
   });
+
+  it('keeps the connection open through a quiet watch, which Mixing Station would otherwise close as idle', async () => {
+    const strict = await startFakeMixingStation(qu24, { idleTimeoutMs: 600 });
+    const client = await connectHarness(strict.port, 2000, 200);
+    try {
+      const pending = client.call('watch_parameters', { paths: ['ch.0.mix.lvl'], seconds: 2 });
+      await sleep(1500);
+      strict.setValue('ch.0.mix.lvl', -10);
+      const result = await pending;
+      expect(result.text).not.toMatch(/lost/);
+      expect(result.data).toMatchObject({ changes: [{ path: 'ch.0.mix.lvl', from: -5.0390625, to: -10, updates: 1 }] });
+    } finally {
+      await client.close();
+      await strict.close();
+    }
+  });
 });
