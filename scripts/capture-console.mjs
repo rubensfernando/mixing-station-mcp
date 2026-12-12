@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Captures a test fixture from the console Mixing Station has open: app state, current mixer, console
 // information, the parameter tree, the definitions and values of every channel 1 parameter, and the
-// values the tests read on other channels, and one metering frame of every channel (type 1) and of
+// values the tests read on other channels, the graphic EQ of the first channel that has one, and one metering frame of every channel (type 1) and of
 // the RTA (type 10). Writes JSON to stdout.
 //
 // Usage: node scripts/capture-console.mjs [--prepare] [baseUrl] > mcp-server/test/fixtures/<model>-offline.json
@@ -37,6 +37,12 @@ const mixer = await get('/app/mixers/current');
 const paths = await get('/console/data/paths');
 const channels = paths.child.ch.child;
 const filterPaths = (index) => leaves(channels[index]?.child?.preamp?.child?.filter ?? {}, `ch.${index}.preamp.filter`);
+
+// The first channel with a graphic EQ, if any.
+const geqIndex = Object.keys(channels)
+  .sort((a, b) => Number(a) - Number(b))
+  .find((index) => channels[index]?.child?.geq);
+const geqPaths = geqIndex === undefined ? [] : leaves(channels[geqIndex].child.geq, `ch.${geqIndex}.geq`);
 
 if (prepare) {
   if ('ipAddress' in mixer) throw new Error('A real mixer is connected. --prepare writes only in offline mode.');
@@ -78,6 +84,12 @@ if (prepare) {
     ['ch.0.dyn.thr', -20],
   ];
   for (const [path, v] of processing) if (input1.has(path)) await set(path, v);
+  // That graphic EQ's first band at -3 dB and its last at +2 dB, to check band labels in the UI.
+  const levels = geqPaths.filter((path) => /\.levels\.\d+$/.test(path));
+  if (levels.length > 0) {
+    await set(levels.find((path) => path.endsWith('.levels.0')), -3);
+    await set(levels.find((path) => path.endsWith(`.levels.${levels.length - 1}`)), 2);
+  }
   if (input1.has('ch.0.dyn.ratio')) {
     const ratio = (await get('/console/data/definitions2/ch.0.dyn.ratio')).value;
     // An enum ratio's "val" is the ratio itself, not the enum id, so it is set by its position.
@@ -88,7 +100,7 @@ if (prepare) {
 }
 
 const definitions = {};
-for (const path of leaves(channels['0'], 'ch.0')) {
+for (const path of [...leaves(channels['0'], 'ch.0'), ...geqPaths]) {
   definitions[path] = (await get(`/console/data/definitions2/${encode(path)}`)).value;
 }
 
@@ -96,7 +108,7 @@ for (const path of leaves(channels['0'], 'ch.0')) {
 const leafNames = { 'ch.0.mix.lvl': (await get('/console/data/paths/ch.0.mix.lvl')).name };
 
 const values = {};
-for (const path of leaves(channels['0'], 'ch.0')) {
+for (const path of [...leaves(channels['0'], 'ch.0'), ...geqPaths]) {
   const v = await value(path);
   if (v !== undefined) values[path] = v;
 }
