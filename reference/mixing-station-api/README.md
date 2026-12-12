@@ -76,10 +76,16 @@ Observed on Mixing Station 3.2.4 with an offline Qu-24 (the fade also with an of
 | No `value` | HTTP 400 `Value can't be null` |
 | An unknown path | HTTP 404 `No data found at path` |
 | A branch such as `ch.0.mix` | HTTP 404 `Path exists has no value assigned` |
-| An enum id the console does not support (`dyn.mode` 2 or 3, `cfg.color` 17) | HTTP 200 with the value **silently replaced by 0**. |
+| An enum id outside the definition's list (`dyn.mode` 5, `cfg.color` 17 on the Qu-24) | HTTP 200 with the value **silently replaced by 0**. Ids in the list are kept. |
 | The same, through `/norm` | Works; the value is normalized from 0 to 1. |
 
 So a client cannot rely on the app to enforce definitions, and must compare the answer with what it asked for.
+
+### Enums: `val` and `norm`
+
+An enum's `norm` is its **position** in the definition's `enums` list, from 0 to 1: position / (entries - 1). Reading and writing `norm` follows that order on every enum surveyed (Qu-24, X32, TF1, SQ-5, Ui24), including the X32 EQ band types, whose ids are not in list order.
+
+An enum's `val` is the entry's `id`, with one exception found: the compressor ratio `ch.<n>.dyn.ratio`, where the console makes it an enum (Qu-24, X32, SQ-5), answers the ratio itself. On the Qu-24, 4:1 (id 12) reads `4.0`, and `Inf.` reads `1000.0`; writing `val` 12 gives 10:1. The TF1 and Ui24 ratios are plain floats. The server therefore reads and writes every enum through `norm`.
 
 Paths are resolved loosely: empty segments are skipped and numeric segments are read as numbers, so `ch.046.mix.on`, `ch.+46.mix.on`, `ch..46.mix.on`, and `ch.46.mix.on.` all answer `ch.46.mix.on`. Segments are case-sensitive (`ch.46.MIX.on` is HTTP 404), and a path with a space is answered by the web UI's HTML page instead of the API.
 
