@@ -17,17 +17,27 @@ export class MixingStationHttp {
     return `http://${this.config.host}:${this.config.port}`;
   }
 
-  async get<T>(path: string): Promise<T> {
+  get<T>(path: string): Promise<T> {
+    return this.request<T>('GET', path);
+  }
+
+  post<T>(path: string, body: unknown): Promise<T> {
+    return this.request<T>('POST', path, body);
+  }
+
+  private async request<T>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> {
     let response: Response;
     try {
       response = await this.fetchImpl(this.baseUrl + path, {
-        headers: { accept: 'application/json' },
+        method,
+        headers: { accept: 'application/json', ...(body === undefined ? {} : { 'content-type': 'application/json' }) },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
         signal: AbortSignal.timeout(this.config.timeoutMs),
       });
     } catch (error) {
       if (error instanceof Error && error.name === 'TimeoutError') {
         throw new MixingStationError(
-          `Mixing Station did not answer GET ${path} within ${this.config.timeoutMs} ms. ` +
+          `Mixing Station did not answer ${method} ${path} within ${this.config.timeoutMs} ms. ` +
             'Check that the app is responsive, or raise MIXING_STATION_TIMEOUT_MS.',
         );
       }
@@ -37,7 +47,7 @@ export class MixingStationHttp {
     const text = await response.text();
     if (!response.ok) {
       throw new MixingStationError(
-        `Mixing Station rejected GET ${path} with HTTP ${response.status}${describeErrorBody(text)}.`,
+        `Mixing Station rejected ${method} ${path} with HTTP ${response.status}${describeErrorBody(text)}.`,
         response.status,
       );
     }
@@ -45,7 +55,7 @@ export class MixingStationHttp {
     try {
       return JSON.parse(text) as T;
     } catch {
-      throw new MixingStationError(`Mixing Station answered GET ${path} with a body that is not JSON.`);
+      throw new MixingStationError(`Mixing Station answered ${method} ${path} with a body that is not JSON.`);
     }
   }
 }

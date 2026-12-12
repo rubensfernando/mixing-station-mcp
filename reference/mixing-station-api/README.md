@@ -19,7 +19,7 @@ The app serves its own endpoint list at `http://<host>:<port>` once REST is enab
 | `GET /console/information` | `totalChannels`, `channelTypes` (`offset`, `count`, `stereo`, `name`, `shortName`, `type`, `signalTargets`, and `monoParent` on linked types), `channelColors`, `rtaFrequencies`, `dbfsOffset`. |
 | `GET /console/data/get/{path}/{val\|norm}` | `{"fade": 0.0, "format": "val", "value": -90.0}` |
 | Same, unknown path | HTTP 404, `{"errorMsg": "No data found at path"}` |
-| `POST /console/data/set/{path}/val` with `{"value": ...}` | The **applied** value, after the console quantizes it: `-5` becomes `-5.0390625`. |
+| `POST /console/data/set/{path}/val` with `{"value": ...}` | The **applied** value, after the console quantizes it: `-5` becomes `-5.0390625`. See [Writing](#writing). |
 | `GET /console/data/definitions2/{path}` | `{"value": {"type": "float", "unit": " dB", "min": -90.0, "max": 10.0, "delta": 0.04, "title": "Level", "tap": false}}`. Strings carry `constraints` instead, such as `["ASCII text", "Max length 6"]`. |
 | Same, on a branch such as `ch.0.preamp` | `{"node": {}}` |
 | `GET /console/data/definitions/{path}` | An older shape: `{"definitions": {"<path>": {"definition": {...}}}}`, without `title`. |
@@ -60,6 +60,28 @@ The app serves its own endpoint list at `http://<host>:<port>` once REST is enab
 The four `ch.<index>` paths above exist on every channel of the X32, TF, SQ, and Ui24 too, except `mix.pan`, which only some channel types have. The fader is -90 to +10 dB on all five models; pan scales differ (see the console maps). The high-pass filter is under `ch.<index>.preamp.filter` on all five, in different shapes.
 
 `<index>` is a global 0-based index across all channel types; each type's range comes from `offset` and `count` in `/console/information`. The Qu-24 layout is in [`../console-maps/qu24.md`](../console-maps/qu24.md).
+
+## Writing
+
+Observed on Mixing Station 3.2.4 with an offline Qu-24 (the fade also with an offline X32); every value was restored afterwards.
+
+| Request body to `POST /console/data/set/{path}/val` | Answer |
+| --- | --- |
+| `{"value": -10, "fade": 2000}` on a fader at -90 | HTTP 200 with the target, `-10`. The app performs the fade itself, in milliseconds: reads every 0.5 s gave about -49, -29, -19, then -10. |
+| A level beyond its range (`50`, `-200`) | Clamped to the range: `10`, `-90`. |
+| A pan beyond its range (`99` on ±37) | **Accepted unclamped.** |
+| A string longer than its `Max length` constraint | Accepted. |
+| `true` on a float | Written as `1.0`. |
+| `"false"` on a boolean, or text on a float | HTTP 400 `Can't convert...` |
+| No `value` | HTTP 400 `Value can't be null` |
+| An unknown path | HTTP 404 `No data found at path` |
+| A branch such as `ch.0.mix` | HTTP 404 `Path exists has no value assigned` |
+| An enum id the console does not support (`dyn.mode` 2 or 3, `cfg.color` 17) | HTTP 200 with the value **silently replaced by 0**. |
+| The same, through `/norm` | Works; the value is normalized from 0 to 1. |
+
+So a client cannot rely on the app to enforce definitions, and must compare the answer with what it asked for.
+
+Paths are resolved loosely: empty segments are skipped and numeric segments are read as numbers, so `ch.046.mix.on`, `ch.+46.mix.on`, `ch..46.mix.on`, and `ch.46.mix.on.` all answer `ch.46.mix.on`. Segments are case-sensitive (`ch.46.MIX.on` is HTTP 404), and a path with a space is answered by the web UI's HTML page instead of the API.
 
 ## Refreshing the test fixtures
 
