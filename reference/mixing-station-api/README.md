@@ -15,6 +15,7 @@ The app serves its own endpoint list at `http://<host>:<port>` once REST is enab
 | --- | --- |
 | `GET /app/state` | `{"msg": "", "progress": 0, "state": "connected", "topState": "connected"}` |
 | `GET /app/mixers/current` (offline) | Series, model, and model list. No `ipAddress` and no `firmwareVersion` in offline mode. |
+| `POST /app/mixers/disconnect`, then `POST /app/mixers/offline` with `{"consoleId", "modelId"}` | Starts offline mode for any series in `GET /app/mixers/available`. While a mixer is open, `/app/mixers/offline` answers HTTP 400 `App state is not idle, please disconnect first`. Starting a model resets its values to the offline defaults: nothing set earlier survives a switch. |
 | `GET /console/information` | `totalChannels`, `channelTypes` (`offset`, `count`, `stereo`, `name`, `shortName`, `type`, `signalTargets`, and `monoParent` on linked types), `channelColors`, `rtaFrequencies`, `dbfsOffset`. |
 | `GET /console/data/get/{path}/{val\|norm}` | `{"fade": 0.0, "format": "val", "value": -90.0}` |
 | Same, unknown path | HTTP 404, `{"errorMsg": "No data found at path"}` |
