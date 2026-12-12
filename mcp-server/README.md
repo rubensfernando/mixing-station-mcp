@@ -78,6 +78,8 @@ Add the server to `claude_desktop_config.json`, then restart Claude Desktop:
 | `browse_parameters` | One level of the console's parameter tree: the parameters and branches under a path. Browsing `ch` labels every channel. |
 | `describe_parameter` | Type, unit, range, enum values, or string constraints of one parameter, from its definition. |
 | `read_parameters` | Current values of up to 20 paths in one call. `*` stands for one path segment, so `ch.*.mix.lvl` reads every fader. At most 500 values per answer. |
+| `sample_meters` | Samples channel meters for 1 to 10 seconds: peak and average per channel in dB, stereo sides, and gate and compressor gain reduction where the console meters them. All channels, one type, or one channel. |
+| `sample_rta` | Samples the RTA for 1 to 10 seconds: peak and average per band, labeled with the console's band frequencies. |
 | `watch_parameters` | Watches parameters for 1 to 45 seconds and reports what changed, from what to what. Other tools wait until it ends. |
 | `get_channel_processing` | High-pass filter, EQ bands, gate, and compressor of one channel, in Hz, dB, ms, and ratios. A section the channel lacks is `null`. |
 

@@ -1,6 +1,6 @@
 import type { McpServer } from '@modelcontextprotocol/server';
 import * as z from 'zod';
-import { type ConsoleReader, resolveChannel } from '../console.js';
+import { type ConsoleReader, filterByType, resolveChannel } from '../console.js';
 import { errorMessage, MixingStationError } from '../errors.js';
 import { READ_ONLY, toolResult } from './result.js';
 
@@ -136,15 +136,4 @@ export function registerReadTools(server: McpServer, reader: ConsoleReader): voi
         return { channels: filterByType(await reader.mix(), type) };
       }),
   );
-}
-
-function filterByType<T extends { type: string; shortType: string }>(channels: T[], type: string | undefined): T[] {
-  if (!type) return channels;
-  const wanted = type.trim().toLowerCase();
-  const filtered = channels.filter((c) => c.type.toLowerCase() === wanted || c.shortType.toLowerCase() === wanted);
-  if (filtered.length === 0) {
-    const types = [...new Set(channels.map((c) => c.type))].join(', ');
-    throw new MixingStationError(`There are no channels of type "${type}". Available types: ${types}.`);
-  }
-  return filtered;
 }

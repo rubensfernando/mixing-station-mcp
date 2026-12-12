@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Captures a test fixture from the console Mixing Station has open: app state, current mixer, console
 // information, the parameter tree, the definitions and values of every channel 1 parameter, and the
-// values the tests read on other channels. Writes JSON to stdout.
+// values the tests read on other channels, and one metering frame of every channel (type 1) and of
+// the RTA (type 10). Writes JSON to stdout.
 //
 // Usage: node scripts/capture-console.mjs [--prepare] [baseUrl] > mcp-server/test/fixtures/<model>-offline.json
 //
@@ -109,6 +110,24 @@ for (const index of Object.keys(channels)) {
   }
 }
 
+// One metering2 frame in JSON: type 1 for every channel, then the RTA. Keyed "<type>:<index>".
+const meters = await new Promise((resolve, reject) => {
+  const params = [...Object.keys(channels).map((index) => ({ type: 1, index: Number(index) })), { type: 10, index: 0 }];
+  const socket = new WebSocket(base.replace(/^http/, 'ws'));
+  const timeout = setTimeout(() => reject(new Error('No metering frame within 5 s.')), 5000);
+  socket.onopen = () =>
+    socket.send(JSON.stringify({ path: '/console/metering2/subscribe', method: 'POST', body: { id: 1, interval: 200, binary: false, params } }));
+  socket.onmessage = (event) => {
+    const message = JSON.parse(event.data);
+    if (message.path !== '/console/metering2/1') return;
+    clearTimeout(timeout);
+    socket.send(JSON.stringify({ path: '/console/metering/unsubscribe', method: 'POST', body: { id: 1 } }));
+    setTimeout(() => socket.close(), 200);
+    resolve(Object.fromEntries(params.map((p, i) => [`${p.type}:${p.index}`, message.body.v[i]])));
+  };
+  socket.onerror = () => reject(new Error('WebSocket error while capturing meters.'));
+});
+
 const fixture = {
   appState: await get('/app/state'),
   mixer,
@@ -117,5 +136,6 @@ const fixture = {
   paths,
   definitions,
   leafNames,
+  meters,
 };
 process.stdout.write(`${JSON.stringify(fixture)}\n`);

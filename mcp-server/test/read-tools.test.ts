@@ -38,6 +38,8 @@ describe('read-only tools', () => {
       'get_status',
       'list_channels',
       'read_parameters',
+      'sample_meters',
+      'sample_rta',
       'watch_parameters',
     ]);
   });
