@@ -2,15 +2,17 @@ import { encodePath, type MixingStationHttp } from './client/http.js';
 import type { ParameterValue, ValueResponse } from './client/types.js';
 import type { WriteConfig } from './config.js';
 import { channelsFromInfo, type ConsoleReader } from './console.js';
-import { MixingStationError } from './errors.js';
 import type { ParameterExplorer } from './parameters.js';
 import { checkWritablePath, planWrite, type WritePlan } from './safety.js';
+import { type EnumEntry, enumsOf, idAt, normOf, readValue } from './values.js';
 
 export interface PreparedWrite extends WritePlan {
   /** Label of the channel a `ch.<index>` path belongs to. */
   channel?: string;
   /** Size of the parameter's range, to tell console rounding from a replaced value. */
   span?: number;
+  /** An enum's entries, in the definition's order. */
+  enums?: EnumEntry[];
 }
 
 export interface AppliedWrite {
@@ -38,43 +40,45 @@ export class ConsoleWriter {
   ) {}
 
   /** The value a write starts from: the target of a fade still running, or the console's value. */
-  async current(path: string): Promise<ParameterValue> {
+  async current(path: string, enums?: EnumEntry[]): Promise<ParameterValue> {
     const fade = this.fading.get(path);
     if (fade && fade.until > Date.now()) return fade.target;
-    const answer = await this.http.get<ValueResponse>(`/console/data/get/${encodePath(path)}/val`).catch((error: unknown) => {
-      if (error instanceof MixingStationError && error.status === 404) {
-        throw new MixingStationError(`There is no parameter at "${path}". Use browse_parameters to see what exists.`);
-      }
-      throw error;
-    });
-    return answer.value;
+    return readValue(this.http, path, enums);
   }
 
   async prepare(path: string, value: unknown): Promise<PreparedWrite> {
     checkWritablePath(path);
     const definition = await this.explorer.definition(path);
-    const current = await this.current(path);
+    const enums = enumsOf(definition);
+    const current = await this.current(path, enums);
     const [root, index] = path.split('.');
     const channel =
       root === 'ch' ? channelsFromInfo(await this.reader.consoleInfo()).find((c) => String(c.index) === index) : undefined;
     const plan = planWrite({ path, value, definition, current, channelType: channel?.type }, this.limits);
     const span = typeof definition.min === 'number' && typeof definition.max === 'number' ? definition.max - definition.min : undefined;
-    return { ...plan, ...(channel ? { channel: channel.label } : {}), ...(span !== undefined ? { span } : {}) };
+    return {
+      ...plan,
+      ...(channel ? { channel: channel.label } : {}),
+      ...(span !== undefined ? { span } : {}),
+      ...(enums ? { enums } : {}),
+    };
   }
 
   async apply(plan: PreparedWrite): Promise<AppliedWrite> {
-    const answer = await this.http.post<ValueResponse>(`/console/data/set/${encodePath(plan.path)}/val`, {
-      value: plan.value,
+    const { enums } = plan;
+    const answer = await this.http.post<ValueResponse>(`/console/data/set/${encodePath(plan.path)}/${enums ? 'norm' : 'val'}`, {
+      value: enums ? normOf(enums, plan.value) : plan.value,
       ...(plan.fadeMs ? { fade: plan.fadeMs } : {}),
     });
+    const applied = enums ? idAt(enums, answer.value) : answer.value;
     if (plan.fadeMs) this.fading.set(plan.path, { target: plan.value, until: Date.now() + plan.fadeMs + 100 });
     return {
       path: plan.path,
       ...(plan.channel ? { channel: plan.channel } : {}),
       previous: plan.previous,
       requested: plan.value,
-      applied: answer.value,
-      ...(adjusted(plan, answer.value) ? { adjusted: true as const } : {}),
+      applied,
+      ...(adjusted(plan, applied) ? { adjusted: true as const } : {}),
       ...(plan.fadeMs ? { fadeMs: plan.fadeMs } : {}),
     };
   }

@@ -19,3 +19,4 @@ As reported by Mixing Station 3.2.4 in **offline mode** (series "SQ", model `SQ-
 - High-pass filter: `ch.<index>.preamp.filter.0.freq` ("Lowcut", 20 to 2000, no unit in the definition), `.on`, and `.type` (Butterworth 12/18/24).
 - Definition types on channel 1: boolean, enum, float, string.
 - Top of the parameter tree: `automix`, `bc`, `ch`, `dirOut`, `fx`, `headamp`, `mutegrp`, `routing`, `rta`, `show`.
+- Processing on Input 1: 4 EQ bands with `freq` (no unit), `gain` (±15 dB), and `q`; `type` on bands 1 and 4. The compressor ratio is an enum with 41 entries, 1:1 to Inf.; the compressor also has parallel compression and sidechain filters. The high-pass filter has a `type` (Butterworth 12, 18, or 24).

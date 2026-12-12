@@ -64,6 +64,7 @@ Add the server to `claude_desktop_config.json`, then restart Claude Desktop:
 | `MIXING_STATION_MAX_STEP_DB` | `6` | Largest level increase applied without a person's approval, in dB (0 to 40). |
 | `MIXING_STATION_BRING_UP_DB` | `-20` | Raising a level up to this, in dB, never needs approval, so a channel can come up from the bottom (-90 to 0). |
 | `MIXING_STATION_FADE_MS` | `200` | Fade for level changes, in milliseconds (0 to 10000). Mixing Station performs it. |
+| `MIXING_STATION_MAX_EQ_BOOST_DB` | `6` | Ceiling for parametric EQ band gain, in dB (0 to 20). Higher gains are refused. |
 
 ## Tools
 
@@ -78,6 +79,7 @@ Add the server to `claude_desktop_config.json`, then restart Claude Desktop:
 | `describe_parameter` | Type, unit, range, enum values, or string constraints of one parameter, from its definition. |
 | `read_parameters` | Current values of up to 20 paths in one call. `*` stands for one path segment, so `ch.*.mix.lvl` reads every fader. At most 500 values per answer. |
 | `watch_parameters` | Watches parameters for 1 to 45 seconds and reports what changed, from what to what. Other tools wait until it ends. |
+| `get_channel_processing` | High-pass filter, EQ bands, gate, and compressor of one channel, in Hz, dB, ms, and ratios. A section the channel lacks is `null`. |
 
 With `MIXING_STATION_ENABLE_WRITE=true`, two more:
 
@@ -85,6 +87,7 @@ With `MIXING_STATION_ENABLE_WRITE=true`, two more:
 | --- | --- |
 | `set_channel_mix` | Level (dB), mute, or pan of one channel, absolute or relative, selected by index or by name. |
 | `set_parameter` | Any parameter by path, checked against its definition. Scene paths (`show.*`) are refused. |
+| `set_channel_processing` | High-pass filter, EQ bands, gate, or compressor of one channel, in the same terms. Bands are numbered from 1; a ratio is a number (`4` for 4:1) or `"inf"`, and must be one the console offers. |
 
 ### Writing safely
 
@@ -92,7 +95,7 @@ Writes can reach a live PA, so they are off by default, and every write goes thr
 
 - **Path.** Only paths written as `browse_parameters` lists them are written. Mixing Station also reads `ch.046`, `ch.+46`, `ch..46`, and `ch.46.` as `ch.46`, which would hide which channel a write reaches.
 - **Definition.** A value must match the parameter's type, range, enum values, and string constraints. Mixing Station itself accepts some values outside them, such as a pan of 99 on a ±37 scale.
-- **Ceiling.** A fader or send level above `MIXING_STATION_MAX_LEVEL_DB` is refused, approved or not.
+- **Ceilings.** A fader or send level above `MIXING_STATION_MAX_LEVEL_DB`, and an EQ band gain above `MIXING_STATION_MAX_EQ_BOOST_DB`, are refused, approved or not.
 - **Fade.** Level changes fade over `MIXING_STATION_FADE_MS`.
 - **Approval.** These changes ask the person at the client, through MCP elicitation, before anything is sent:
   - a fader or send level raised more than `MIXING_STATION_MAX_STEP_DB` above the current level, or above `MIXING_STATION_BRING_UP_DB` when it starts lower;

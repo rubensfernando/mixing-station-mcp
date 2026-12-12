@@ -1,12 +1,13 @@
 #!/usr/bin/env node
 // Captures a test fixture from the console Mixing Station has open: app state, current mixer, console
-// information, the parameter tree, the definitions of every channel 1 parameter, and the values the
-// tests read. Writes JSON to stdout.
+// information, the parameter tree, the definitions and values of every channel 1 parameter, and the
+// values the tests read on other channels. Writes JSON to stdout.
 //
 // Usage: node scripts/capture-console.mjs [--prepare] [baseUrl] > mcp-server/test/fixtures/<model>-offline.json
 //
-// --prepare first sets distinct values on channels 1 to 3, so the tests can tell channels apart. It
-// writes to the console, so it refuses unless Mixing Station is in offline mode.
+// --prepare first sets distinct values on channels 1 to 3, so the tests can tell channels apart, and
+// on Input 1's EQ, gate, and compressor. It writes to the console, so it refuses unless Mixing
+// Station is in offline mode.
 
 const args = process.argv.slice(2);
 const prepare = args.includes('--prepare');
@@ -38,8 +39,8 @@ const filterPaths = (index) => leaves(channels[index]?.child?.preamp?.child?.fil
 
 if (prepare) {
   if ('ipAddress' in mixer) throw new Error('A real mixer is connected. --prepare writes only in offline mode.');
-  const set = async (path, v) => {
-    const response = await fetch(`${base}/console/data/set/${encode(path)}/val`, {
+  const set = async (path, v, format = 'val') => {
+    const response = await fetch(`${base}/console/data/set/${encode(path)}/${format}`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ value: v }),
@@ -62,6 +63,27 @@ if (prepare) {
     if (path === 'ch.0.preamp.filter.0.on') await set(path, true);
     if (path === 'ch.0.preamp.filter.0.freq') await set(path, 100);
   }
+  // Input 1's processing, where the console has it: EQ band 2 at +3 dB, 2500 Hz, Q 2; gate on at
+  // -40 dB; compressor on at -20 dB with a 4:1 ratio.
+  const input1 = new Set(leaves(channels['0'], 'ch.0'));
+  const processing = [
+    ['ch.0.peq.on', true],
+    ['ch.0.peq.bands.1.freq', 2500],
+    ['ch.0.peq.bands.1.gain', 3],
+    ['ch.0.peq.bands.1.q', 2],
+    ['ch.0.gate.on', true],
+    ['ch.0.gate.thr', -40],
+    ['ch.0.dyn.on', true],
+    ['ch.0.dyn.thr', -20],
+  ];
+  for (const [path, v] of processing) if (input1.has(path)) await set(path, v);
+  if (input1.has('ch.0.dyn.ratio')) {
+    const ratio = (await get('/console/data/definitions2/ch.0.dyn.ratio')).value;
+    // An enum ratio's "val" is the ratio itself, not the enum id, so it is set by its position.
+    const position = ratio.enums?.findIndex((e) => /^4(\.0)?(:1)?$/.test(e.name));
+    if (ratio.enums) await set('ch.0.dyn.ratio', position / (ratio.enums.length - 1), 'norm');
+    else await set('ch.0.dyn.ratio', 4);
+  }
 }
 
 const definitions = {};
@@ -73,6 +95,10 @@ for (const path of leaves(channels['0'], 'ch.0')) {
 const leafNames = { 'ch.0.mix.lvl': (await get('/console/data/paths/ch.0.mix.lvl')).name };
 
 const values = {};
+for (const path of leaves(channels['0'], 'ch.0')) {
+  const v = await value(path);
+  if (v !== undefined) values[path] = v;
+}
 for (const index of Object.keys(channels)) {
   for (const path of [
     ...['cfg.name', 'mix.lvl', 'mix.on', 'mix.pan'].map((p) => `ch.${index}.${p}`),
