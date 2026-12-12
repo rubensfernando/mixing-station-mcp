@@ -87,3 +87,7 @@ Code is written test-first, and every change starts from a Shape Issue. [`CLAUDE
 - **Test offline first.** Try new workflows with Mixing Station in offline mode, then on a console that is not feeding a live system, before you use them at a show.
 - **No affiliation.** This is an independent, unofficial project. It is not affiliated with, endorsed by, or supported by Mixing Station, Anthropic, Allen & Heath, Behringer, Yamaha, Soundcraft, or any other company. Product names and trademarks belong to their owners and appear here only to describe compatibility.
 - **No warranty.** The software is provided "as is", without warranty of any kind. The authors are not liable for any damage, injury, hearing loss, or lost performance that results from its use.
+
+## License
+
+[MIT](LICENSE).
