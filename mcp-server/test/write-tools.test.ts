@@ -144,7 +144,7 @@ describe('approval of large increases', () => {
     expect(fake.writes).toEqual([{ path: 'ch.3.mix.lvl', format: 'val', value: -10, fade: 200 }]);
   });
 
-  it.each(['decline', 'cancel'] as const)('refuses the change when the person answers %s', async (answer) => {
+  it.each(['decline', 'cancel', 'accept-unchecked'] as const)('refuses the change when the person answers %s', async (answer) => {
     const client = await writer({ elicitation: answer });
     const result = await client.call('set_channel_mix', { name: 'Input 4', levelDb: -10 });
     expect(client.approvalRequests).toHaveLength(1);

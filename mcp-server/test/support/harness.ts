@@ -4,7 +4,7 @@ import { DEFAULT_CONFIG, type WriteConfig } from '../../src/config.js';
 import { createMixingStationServer } from '../../src/server.js';
 
 /** How the test client answers an approval request. `unsupported`: the client declares no elicitation. */
-export type ElicitationAnswer = 'accept' | 'decline' | 'cancel' | 'unsupported';
+export type ElicitationAnswer = 'accept' | 'accept-unchecked' | 'decline' | 'cancel' | 'unsupported';
 
 export interface HarnessOptions {
   timeoutMs?: number;
@@ -53,14 +53,22 @@ export async function connectHarness(port: number, options: HarnessOptions = {})
   let answer = elicitation;
   let pending: (() => void) | undefined;
   if (elicitation !== 'unsupported') {
-    client.setRequestHandler('elicitation/create', async (request: { params: { message: string; requestedSchema?: { properties?: Record<string, unknown> } } }) => {
+    client.setRequestHandler('elicitation/create', async (request: { params: { message: string; requestedSchema?: { properties?: Record<string, unknown>; required?: string[] } } }) => {
       approvalRequests.push(request.params.message);
       const action = pending;
       pending = undefined;
       action?.();
-      if (answer !== 'accept') return { action: answer as 'decline' | 'cancel' };
-      const fields = Object.keys(request.params.requestedSchema?.properties ?? {});
-      return { action: 'accept', content: Object.fromEntries(fields.map((field) => [field, true])) };
+      if (answer === 'decline' || answer === 'cancel') return { action: answer };
+      // Like Claude Code's form: fields start at their default, and Accept is blocked while a
+      // required field has none. 'accept-unchecked' unticks every boolean before accepting.
+      const schema = request.params.requestedSchema ?? {};
+      const properties = (schema.properties ?? {}) as Record<string, { default?: boolean | string | number }>;
+      const unset = (schema.required ?? []).filter((field) => properties[field]?.default === undefined);
+      if (unset.length > 0) throw new Error(`The form cannot be accepted: ${unset.join(', ')} is required and not set.`);
+      const content = Object.fromEntries(
+        Object.entries(properties).map(([field, property]) => [field, answer === 'accept-unchecked' ? false : property.default!]),
+      );
+      return { action: 'accept', content };
     });
   }
   await client.connect(clientTransport);

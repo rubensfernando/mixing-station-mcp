@@ -9,7 +9,8 @@ import { toolResult } from './result.js';
 
 const DESTRUCTIVE = { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false } as const;
 
-const APPROVAL = z.object({ approve: z.boolean().describe('Approve this change to the mixing console.') });
+// Starts ticked and is optional, so Accept alone approves; unticking it and accepting refuses.
+const APPROVAL = z.object({ approve: z.boolean().default(true).describe('Untick to refuse the change.') });
 
 const SAFETY_NOTE =
   'Values are checked against the parameter definition, levels cannot exceed the configured ceiling, and level ' +
