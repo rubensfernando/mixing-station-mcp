@@ -4,7 +4,9 @@ import { MixingStationSocket } from './client/socket.js';
 import type { Config } from './config.js';
 import { ConsoleReader } from './console.js';
 import { ParameterExplorer } from './parameters.js';
+import { registerGraphicEqTools } from './tools/graphic-eq.js';
 import { registerMeterTools } from './tools/meters.js';
+import { GraphicEq } from './graphic-eq.js';
 import { registerParameterTools } from './tools/parameters.js';
 import { Meters } from './meters.js';
 import { registerReadTools } from './tools/read.js';
@@ -49,6 +51,7 @@ export function createMixingStationServer(config: Config, options: ServerOptions
   const writer = config.write.enabled ? new ConsoleWriter(http, reader, explorer, config.write) : undefined;
   if (writer) registerWriteTools(server, reader, writer);
   registerProcessingTools(server, reader, new ChannelProcessing(http, explorer), writer);
+  registerGraphicEqTools(server, reader, new GraphicEq(http), writer);
 
   return { server, close: () => socket.close() };
 }

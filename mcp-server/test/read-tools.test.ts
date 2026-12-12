@@ -34,6 +34,7 @@ describe('read-only tools', () => {
       'get_channel',
       'get_channel_processing',
       'get_console_info',
+      'get_graphic_eq',
       'get_mix_overview',
       'get_status',
       'list_channels',
