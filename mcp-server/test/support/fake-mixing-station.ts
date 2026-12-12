@@ -23,6 +23,18 @@ export interface FakeState {
   leafNames?: Record<string, string>;
 }
 
+/**
+ * The path Mixing Station 3.2.4 resolves a request to: it skips empty segments and reads numeric
+ * segments as numbers, so "ch.046", "ch.+46", "ch..46", and "ch.46." all reach ch.46.
+ */
+function appPath(raw: string): string {
+  return decodeURIComponent(raw)
+    .split('.')
+    .filter((segment) => segment !== '')
+    .map((segment) => (/^\+?\d+$/.test(segment) ? String(Number(segment)) : segment))
+    .join('.');
+}
+
 export interface FakeWrite {
   path: string;
   format: string;
@@ -100,7 +112,7 @@ export async function startFakeMixingStation(
       req.on('data', (chunk) => (raw += chunk));
       req.on('end', () => {
         if (state.appState.topState !== 'connected') return send(500, { errorMsg: 'No mixer connected' });
-        const path = decodeURIComponent(set[1]!);
+        const path = appPath(set[1]!);
         const body = JSON.parse(raw || '{}') as { value?: number | boolean | string | null; fade?: number };
         // Like the real app (3.2.4): a branch, an unknown path, and a missing value are rejected.
         if (nodeAt(state.paths, path)) return send(404, { errorMsg: 'Path exists has no value assigned' });
@@ -123,7 +135,7 @@ export async function startFakeMixingStation(
 
     const subtree = /^\/console\/data\/paths\/(.+)$/.exec(url);
     if (subtree) {
-      const path = decodeURIComponent(subtree[1]!);
+      const path = appPath(subtree[1]!);
       const node = nodeAt(state.paths, path);
       if (node) return send(200, node);
       const leafName = state.leafNames?.[path];
@@ -132,14 +144,14 @@ export async function startFakeMixingStation(
 
     const definition = /^\/console\/data\/definitions2\/(.+)$/.exec(url);
     if (definition) {
-      const path = decodeURIComponent(definition[1]!);
+      const path = appPath(definition[1]!);
       if (nodeAt(state.paths, path)) return send(200, { node: {} });
       const value = state.definitions?.[path];
       return value !== undefined && isLeaf(state.paths, path) ? send(200, { value }) : notFound();
     }
 
     const value = /^\/console\/data\/get\/(.+)\/(val|norm)$/.exec(url);
-    const valuePath = value && decodeURIComponent(value[1]!);
+    const valuePath = value && appPath(value[1]!);
     if (valuePath && valuePath in state.values) {
       return send(200, { fade: 0, format: value[2], value: state.values[valuePath] });
     }

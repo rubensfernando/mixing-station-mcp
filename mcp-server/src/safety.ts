@@ -100,11 +100,13 @@ function approvalReason(request: WriteRequest, value: number | boolean | string,
   if (segments.some((s) => ROUTING_SEGMENTS.has(s)) || path.endsWith('cfg.srcSel')) return `changes routing or patching on "${path}"`;
   if (segments[0] === 'mutegrp') return `changes a mute group on "${path}"`;
   if (protectedChannel && last === 'on' && segments.at(-2) === 'mix' && value === false) return `mutes the ${channelType} channel ("${path}")`;
-  if (isLevelPath(path) && typeof value === 'number') {
+  const decibels = request.definition.unit?.trim() === 'dB';
+  if ((isLevelPath(path) || decibels) && typeof value === 'number') {
     const before = typeof current === 'number' ? current : -Infinity;
     if (protectedChannel && value < before && segments.length === 4) return `lowers the ${channelType} fader from ${before} to ${value} dB`;
-    const base = Math.max(before, limits.bringUpDb);
-    if (value > limits.bringUpDb && value - base > limits.maxStepDb) {
+    // Only faders and sends come up from the bottom freely; any other gain in dB keeps the step rule.
+    const base = isLevelPath(path) ? Math.max(before, limits.bringUpDb) : before;
+    if ((!isLevelPath(path) || value > limits.bringUpDb) && value - base > limits.maxStepDb) {
       return `raises "${path}" from ${before === -Infinity ? 'nothing' : `${before} dB`} to ${value} dB, more than ${limits.maxStepDb} dB above ${base === limits.bringUpDb && before < limits.bringUpDb ? `the ${limits.bringUpDb} dB bring-up level` : 'the current level'}`;
     }
   }
@@ -113,6 +115,12 @@ function approvalReason(request: WriteRequest, value: number | boolean | string,
 
 /** Refuses paths this server never writes, before anything is read about them. */
 export function checkWritablePath(path: string): void {
+  // Mixing Station also resolves "ch.046", "ch.+46", "ch..46", and "ch.46." to ch.46, which the
+  // checks below would not recognize. Only the canonical form gets through.
+  const canonical = path.split('.').every((segment) => segment !== '' && (!/^\+?\d+$/.test(segment) || /^(0|[1-9]\d*)$/.test(segment)));
+  if (!canonical) {
+    refuse(`"${path}" is not a canonical parameter path. Write it as browse_parameters lists it, such as "ch.0.mix.lvl".`);
+  }
   if (path.split('.')[0] === 'show') refuse(`"${path}" loads or selects scenes, which this server does not write.`);
 }
 
@@ -124,6 +132,10 @@ export function planWrite(request: WriteRequest, limits: WriteConfig): WritePlan
   const level = isLevelPath(path);
   if (level && typeof value === 'number' && value > limits.maxLevelDb) {
     refuse(`${value} dB is above the ${limits.maxLevelDb} dB ceiling for levels (MIXING_STATION_MAX_LEVEL_DB), so "${path}" was not changed.`);
+  }
+  // Fail closed: a channel path whose channel is unknown would skip the Main and DCA checks.
+  if (path.split('.')[0] === 'ch' && request.channelType === undefined) {
+    refuse(`"${path}" names no channel on this console. Use list_channels to see the channel indices.`);
   }
   const approval = approvalReason(request, value, limits);
   return {

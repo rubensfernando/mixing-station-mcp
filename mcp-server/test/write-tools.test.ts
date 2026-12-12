@@ -12,11 +12,12 @@ const WRITE_TOOLS = ['set_channel_mix', 'set_parameter'];
  */
 function state() {
   const s = qu24State();
-  s.definitions!['ch.46.mix.lvl'] = { unit: 'dB', tap: false, min: -90, max: 10, delta: 0.005, title: 'Level', type: 'float' };
+  s.definitions!['ch.46.mix.lvl'] = { unit: 'dB', tap: false, min: -90, max: 10, delta: 0.040000003, title: 'Level', type: 'float' };
   s.definitions!['ch.46.mix.on'] = { type: 'boolean' };
   s.definitions!['mutegrp.0.mute'] = { type: 'boolean' };
   s.definitions!['ch.3.mix.lvl'] = s.definitions!['ch.0.mix.lvl'];
   s.definitions!['ch.1.mix.on'] = s.definitions!['ch.0.mix.on'];
+  s.definitions!['ch.0.dyn.gain'] = { unit: 'dB', tap: false, min: 0, max: 18, delta: 0.1, title: 'Gain', type: 'float' };
   Object.assign(s.values, {
     'ch.0.headamp.+48v': false,
     'ch.0.headamp.gain': 10,
@@ -24,6 +25,7 @@ function state() {
     'ch.0.cfg.srcSel': 0,
     'ch.0.dyn.mode': 0,
     'ch.0.mix.sends.0.lvl': -90,
+    'ch.0.dyn.gain': 0,
     'mutegrp.0.mute': false,
     'show.load': false,
   });
@@ -202,6 +204,44 @@ describe('approval of high-risk changes', () => {
   it('needs no approval to unmute the main output', async () => {
     fake.state.values['ch.46.mix.on'] = false;
     await mcp.call('set_parameter', { path: 'ch.46.mix.on', value: true });
+    expect(mcp.approvalRequests).toEqual([]);
+  });
+});
+
+describe('paths written in another form', () => {
+  // Mixing Station 3.2.4 reads "ch.046", "ch.+46", "ch..46", and a trailing "." as ch.46 (Main 1 on the Qu-24).
+  it.each(['ch.046.mix.on', 'ch.+46.mix.on', 'ch..46.mix.on', 'ch.46.mix.on.'])('refuses "%s" instead of missing the Main check', async (path) => {
+    const result = await mcp.call('set_parameter', { path, value: false });
+    expect(result.isError).toBe(true);
+    expect(result.text).toBe(`"${path}" is not a canonical parameter path. Write it as browse_parameters lists it, such as "ch.0.mix.lvl".`);
+    expect(fake.writes).toEqual([]);
+    expect(mcp.approvalRequests).toEqual([]);
+  });
+});
+
+describe('a channel the console information does not list', () => {
+  it('is refused rather than written without the Main and DCA checks', async () => {
+    fake.state.values['ch.60.mix.on'] = true;
+    fake.state.definitions!['ch.60.mix.on'] = { type: 'boolean' };
+    const channels = (fake.state.paths as { child: Record<string, { child: Record<string, unknown> }> }).child['ch']!.child;
+    channels['60'] = { name: '', child: { mix: { name: '', val: ['on'] } } };
+    const result = await mcp.call('set_parameter', { path: 'ch.60.mix.on', value: false });
+    expect(result.text).toBe('"ch.60.mix.on" names no channel on this console. Use list_channels to see the channel indices.');
+    expect(fake.writes).toEqual([]);
+  });
+});
+
+describe('other gain in dB', () => {
+  it('asks before raising any dB parameter by more than the step limit', async () => {
+    const declining = await writer({ elicitation: 'decline' });
+    const result = await declining.call('set_parameter', { path: 'ch.0.dyn.gain', value: 12 });
+    expect(declining.approvalRequests[0]).toMatch(/raises "ch\.0\.dyn\.gain" from 0 dB to 12 dB, more than 6 dB above the current level/);
+    expect(result.isError).toBe(true);
+    expect(fake.writes).toEqual([]);
+  });
+
+  it('needs no approval for a raise within the step limit', async () => {
+    expect((await mcp.call('set_parameter', { path: 'ch.0.dyn.gain', value: 6 })).isError).toBe(false);
     expect(mcp.approvalRequests).toEqual([]);
   });
 });
