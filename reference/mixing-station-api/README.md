@@ -1,6 +1,6 @@
 # Mixing Station API: confirmed behavior
 
-Facts observed against Mixing Station Desktop 3.2.4 (build 797) with an offline Allen & Heath Qu-24. Each fact was confirmed against the running app, not taken from documentation. When a fact turns out wrong or changes in a new version, update it here.
+Facts observed against Mixing Station Desktop 3.2.4 (build 797) with an offline Allen & Heath Qu-24, and checked in offline mode on a Behringer X32, Yamaha TF1, Allen & Heath SQ-5, and Soundcraft Ui24 where they say so. Each fact was confirmed against the running app, not taken from documentation. When a fact turns out wrong or changes in a new version, update it here.
 
 The app serves its own endpoint list at `http://<host>:<port>` once REST is enabled, and an OpenAPI description at `/openapi.json`. The [public documentation](https://mixingstation.app/ms-docs/use-cases/apis/) covers concepts, metering, and app states only.
 
@@ -15,6 +15,7 @@ The app serves its own endpoint list at `http://<host>:<port>` once REST is enab
 | --- | --- |
 | `GET /app/state` | `{"msg": "", "progress": 0, "state": "connected", "topState": "connected"}` |
 | `GET /app/mixers/current` (offline) | Series, model, and model list. No `ipAddress` and no `firmwareVersion` in offline mode. |
+| `POST /app/mixers/disconnect`, then `POST /app/mixers/offline` with `{"consoleId", "modelId"}` | Starts offline mode for any series in `GET /app/mixers/available`. While a mixer is open, `/app/mixers/offline` answers HTTP 400 `App state is not idle, please disconnect first`. Starting a model resets its values to the offline defaults: nothing set earlier survives a switch. |
 | `GET /console/information` | `totalChannels`, `channelTypes` (`offset`, `count`, `stereo`, `name`, `shortName`, `type`, `signalTargets`, and `monoParent` on linked types), `channelColors`, `rtaFrequencies`, `dbfsOffset`. |
 | `GET /console/data/get/{path}/{val\|norm}` | `{"fade": 0.0, "format": "val", "value": -90.0}` |
 | Same, unknown path | HTTP 404, `{"errorMsg": "No data found at path"}` |
@@ -28,8 +29,8 @@ The app serves its own endpoint list at `http://<host>:<port>` once REST is enab
 
 ### Parameter definitions
 
-- `type` is `float`, `boolean`, `enum`, or `string` on the Qu-24. Floats carry `min` and `max`; enums carry `enums`, a list of `{"id", "name"}`; strings carry `constraints`; booleans carry only `type`.
-- `unit` has a leading space (`" dB"`) and is often missing: frequencies, times, Q, and pan have none. `ch.0.preamp.filter.0.freq` is `{"type": "float", "min": 20.0, "max": 2000.0, "delta": 1.0, "title": "Lowcut", "tap": false}`.
+- `type` is `float`, `boolean`, `enum`, or `string` on the Qu-24, TF, SQ, and Ui24; the X32 adds `integer`. Floats carry `min` and `max`; integers usually do too, but some carry only `type` (`ch.0.cfg.hId` on the X32); enums carry `enums`, a list of `{"id", "name"}`; strings carry `constraints`; booleans carry only `type`.
+- `unit` usually has a leading space (`" dB"`) but not always (`"Hz"` on the TF high-pass filter), and is often missing: on the Qu-24, X32, SQ, and Ui24, frequencies, times, Q, and pan have none. `ch.0.preamp.filter.0.freq` is `{"type": "float", "min": 20.0, "max": 2000.0, "delta": 1.0, "title": "Lowcut", "tap": false}`.
 - Type and range come only from the definition: a value of `-5` is a JSON integer even on a float parameter.
 - Path segments can hold characters that need URL encoding: `ch.0.headamp.+48v` must be sent as `ch.0.headamp.%2B48v`.
 
@@ -56,6 +57,8 @@ The app serves its own endpoint list at `http://<host>:<port>` once REST is enab
 | `ch.<index>.mix.pan` | Pan on the console's own scale. On the Qu-24: -37 to +37, 0 at center, no unit. |
 | `ch.<index>.preamp.filter.0.freq` | High-pass filter frequency, titled "Lowcut", on the Qu-24 under the branch "Filter (HPF/LPF)": 20 to 2000, no unit in the definition. `ch.<index>.preamp.filter.0.on` switches it. |
 
+The four `ch.<index>` paths above exist on every channel of the X32, TF, SQ, and Ui24 too, except `mix.pan`, which only some channel types have. The fader is -90 to +10 dB on all five models; pan scales differ (see the console maps). The high-pass filter is under `ch.<index>.preamp.filter` on all five, in different shapes.
+
 `<index>` is a global 0-based index across all channel types; each type's range comes from `offset` and `count` in `/console/information`. The Qu-24 layout is in [`../console-maps/qu24.md`](../console-maps/qu24.md).
 
 ## Refreshing the test fixtures
@@ -67,4 +70,6 @@ The app serves its own endpoint list at `http://<host>:<port>` once REST is enab
 3. Save the REST answers and the values received from the four subscriptions above.
 4. Restore the offline defaults: empty names, muted, -90 dB, pan 0.
 
-`mcp-server/test/fixtures/qu24-parameters.json` holds the parameter tree, the definitions of every Input 1 parameter, the display names of two parameters, and the high-pass filter values of every channel. It needs only GET requests: run `node scripts/capture-qu24-parameters.mjs > mcp-server/test/fixtures/qu24-parameters.json` with the console in offline mode at its defaults.
+Fixtures for other models (`<model>-offline.json`) come from `scripts/capture-console.mjs`, one file per model. Open the model in offline mode, check that `GET /app/mixers/current` has no `ipAddress`, and run `node scripts/capture-console.mjs --prepare > mcp-server/test/fixtures/<model>-offline.json`. `--prepare` sets the values the tests in `mcp-server/test/consoles.test.ts` expect, and refuses to write unless the app is in offline mode.
+
+`qu24-parameters.json` predates that script: it holds the Qu-24 parameter tree, the definitions of every Input 1 parameter, two parameter display names, and the high-pass filter values. To refresh the Qu-24, capture it with `capture-console.mjs` instead and load the single file in the Qu-24 tests.

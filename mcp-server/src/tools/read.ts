@@ -121,8 +121,9 @@ export function registerReadTools(server: McpServer, reader: ConsoleReader): voi
       title: 'Get mix overview',
       description:
         'Read fader level (dB), mute, and pan of every channel in one call. A null value means the channel ' +
-        'has no such parameter. A level at the bottom of the fader range (-90 dB on Allen & Heath Qu) means ' +
-        "the fader is fully down. Pan uses the console's own scale, with 0 at center and negative values to the left. " +
+        'has no such parameter. A level at the bottom of the fader range (-90 dB) means the fader is fully down. ' +
+        "Pan uses the console's own scale (for example -37 to 37, or -100 to 100), with 0 at center and negative " +
+        'values to the left; describe_parameter on "ch.<index>.mix.pan" gives the range. ' +
         NUMBERING_NOTE,
       inputSchema: z.object({
         type: z.string().optional().describe('Only include channels of this type, such as "Input". Case-insensitive.'),

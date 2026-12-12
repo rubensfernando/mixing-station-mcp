@@ -41,6 +41,12 @@ describe('read-only tools', () => {
     ]);
   });
 
+  it('describes the mix without tying it to one console brand', async () => {
+    const description = (await mcp.toolDescriptions())['get_mix_overview']!;
+    expect(description).not.toMatch(/Allen & Heath|Qu\b/);
+    expect(description).toContain("Pan uses the console's own scale");
+  });
+
   describe('get_status', () => {
     it('reports the connected mixer', async () => {
       const result = await mcp.call('get_status');
