@@ -59,6 +59,11 @@ Add the server to `claude_desktop_config.json`, then restart Claude Desktop:
 | `MIXING_STATION_HOST` | `127.0.0.1` | Host running Mixing Station Desktop. |
 | `MIXING_STATION_PORT` | `8080` | Port of the REST API, as set in Global settings. |
 | `MIXING_STATION_TIMEOUT_MS` | `5000` | How long to wait for Mixing Station before giving up (100 to 60000). |
+| `MIXING_STATION_ENABLE_WRITE` | `false` | `true` registers the write tools. Anything other than `true` or `false` stops the server. |
+| `MIXING_STATION_MAX_LEVEL_DB` | `0` | Ceiling for fader and send levels, in dB (-90 to 10). Higher levels are refused. |
+| `MIXING_STATION_MAX_STEP_DB` | `6` | Largest level increase applied without a person's approval, in dB (0 to 40). |
+| `MIXING_STATION_BRING_UP_DB` | `-20` | Raising a level up to this, in dB, never needs approval, so a channel can come up from the bottom (-90 to 0). |
+| `MIXING_STATION_FADE_MS` | `200` | Fade for level changes, in milliseconds (0 to 10000). Mixing Station performs it. |
 
 ## Tools
 
@@ -73,6 +78,34 @@ Add the server to `claude_desktop_config.json`, then restart Claude Desktop:
 | `describe_parameter` | Type, unit, range, enum values, or string constraints of one parameter, from its definition. |
 | `read_parameters` | Current values of up to 20 paths in one call. `*` stands for one path segment, so `ch.*.mix.lvl` reads every fader. At most 500 values per answer. |
 | `watch_parameters` | Watches parameters for 1 to 45 seconds and reports what changed, from what to what. Other tools wait until it ends. |
+
+With `MIXING_STATION_ENABLE_WRITE=true`, two more:
+
+| Tool | What it does |
+| --- | --- |
+| `set_channel_mix` | Level (dB), mute, or pan of one channel, absolute or relative, selected by index or by name. |
+| `set_parameter` | Any parameter by path, checked against its definition. Scene paths (`show.*`) are refused. |
+
+### Writing safely
+
+Writes can reach a live PA, so they are off by default, and every write goes through the same checks:
+
+- **Path.** Only paths written as `browse_parameters` lists them are written. Mixing Station also reads `ch.046`, `ch.+46`, `ch..46`, and `ch.46.` as `ch.46`, which would hide which channel a write reaches.
+- **Definition.** A value must match the parameter's type, range, enum values, and string constraints. Mixing Station itself accepts some values outside them, such as a pan of 99 on a ±37 scale.
+- **Ceiling.** A fader or send level above `MIXING_STATION_MAX_LEVEL_DB` is refused, approved or not.
+- **Fade.** Level changes fade over `MIXING_STATION_FADE_MS`.
+- **Approval.** These changes ask the person at the client, through MCP elicitation, before anything is sent:
+  - a fader or send level raised more than `MIXING_STATION_MAX_STEP_DB` above the current level, or above `MIXING_STATION_BRING_UP_DB` when it starts lower;
+  - any other parameter in dB, such as compressor gain, raised more than `MIXING_STATION_MAX_STEP_DB`;
+  - phantom power, preamp gain, or pad (`headamp`);
+  - routing and patching (`routing`, `outRouting`, `fxRouting`, `dirOut`, `cfg.srcSel`);
+  - muting or lowering a `Main` or `DCA` channel;
+  - mute groups (`mutegrp`).
+
+  The change is refused when the person declines or cancels, and when the client does not support elicitation. If the console changes while the question is open, the person is asked again with the new values.
+- **Undo.** Each answer gives the `previous` value of every parameter it changed; setting it again undoes the change. When the console applied something other than what was asked beyond its own rounding, the change carries `"adjusted": true`: the Qu-24, for example, turns enum values it does not support into 0.
+
+Not checked: stereo links (changing one side of a linked pair may move the other), and changes made in the Mixing Station UI at the same moment.
 
 ### Exploring parameters
 
