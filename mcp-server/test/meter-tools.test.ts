@@ -77,6 +77,18 @@ describe('sample_meters', () => {
     expect((kick.data!.channels as Channel[]).map((c) => c.index)).toEqual([2]);
   });
 
+  it('reads one channel alone, whose frame Mixing Station sends unwrapped', async () => {
+    await start('qu24-prepared.json');
+    fake.meterFrames = [{ '1:0': [-6, -20, -2, -8, -3] }];
+    const input1 = (await mcp.call('sample_meters', { seconds: 1, name: 'Input 1' })).data!.channels as Channel[];
+    expect(input1).toEqual([
+      expect.objectContaining({ label: 'Input 1', peakDb: -6, gate: { inputPeakDb: -20, maxReductionDb: -2 }, compressor: { inputPeakDb: -8, maxReductionDb: -3 } }),
+    ]);
+    fake.meterFrames = [{ '1:40': -15 }];
+    const fxSend = (await mcp.call('sample_meters', { seconds: 1, name: 'FX Send 1' })).data!.channels as Channel[];
+    expect(fxSend).toEqual([{ index: 40, label: 'FX Send 1', peakDb: -15, averageDb: -15 }]);
+  });
+
   it('leaves no metering subscription behind', async () => {
     await start('qu24-prepared.json');
     await mcp.call('sample_meters', { seconds: 1 });

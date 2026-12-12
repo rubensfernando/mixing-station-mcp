@@ -60,7 +60,7 @@ export class MixingStationSocket {
   private socket: WebSocket | undefined;
   private opening: Promise<WebSocket> | undefined;
   private readonly collectors = new Set<Collector>();
-  private readonly meterListeners = new Map<number, (entries: MeterEntry[]) => void>();
+  private readonly meterListeners = new Map<number, (v: unknown) => void>();
   private nextMeterId = 1;
   private queue: Promise<unknown> = Promise.resolve();
   private closed = false;
@@ -133,7 +133,10 @@ export class MixingStationSocket {
       const socket = await this.open();
       const ids = groups.map(() => this.nextMeterId++);
       const frames: MeterEntry[][][] = groups.map(() => []);
-      ids.forEach((id, i) => this.meterListeners.set(id, (entries) => frames[i]!.push(entries)));
+      // With a single param, Mixing Station sends that param's entry itself as "v", not a list of entries.
+      ids.forEach((id, i) =>
+        this.meterListeners.set(id, (v) => frames[i]!.push(groups[i]!.length === 1 ? [v as MeterEntry] : (v as MeterEntry[]))),
+      );
       let onClose!: () => void;
       const lost = new Promise<'lost'>((resolve) => (onClose = () => resolve('lost')));
       socket.once('close', onClose);
@@ -290,8 +293,8 @@ export class MixingStationSocket {
     }
     if (typeof message?.path !== 'string' || message.error) return;
     if (message.path.startsWith(METER_PREFIX)) {
-      const entries = (message.body as { v?: MeterEntry[] } | null)?.v;
-      if (Array.isArray(entries)) this.meterListeners.get(Number(message.path.slice(METER_PREFIX.length)))?.(entries);
+      const v = (message.body as { v?: unknown } | null)?.v;
+      if (v !== undefined) this.meterListeners.get(Number(message.path.slice(METER_PREFIX.length)))?.(v);
       return;
     }
     if (!message.path.startsWith(VALUE_PREFIX)) return;

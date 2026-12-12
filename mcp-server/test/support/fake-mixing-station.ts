@@ -230,7 +230,10 @@ export async function startFakeMixingStation(
       for (const [id, subscription] of mine) {
         if (socket.readyState !== socket.OPEN) return;
         traffic(socket);
-        socket.send(JSON.stringify({ path: `/console/metering2/${id}`, body: { v: meterFrame(subscription.sent++, subscription.params) } }));
+        const entries = meterFrame(subscription.sent++, subscription.params);
+        // With a single param, "v" is that param's entry itself, even a bare number, not a list of entries.
+        const v = subscription.params.length === 1 ? (entries[0] ?? []) : entries;
+        socket.send(JSON.stringify({ path: `/console/metering2/${id}`, body: { v } }));
       }
     }, Math.min(1000, Math.max(30, intervalMs)));
     meterTimers.set(socket, timer);
