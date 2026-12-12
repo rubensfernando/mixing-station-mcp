@@ -150,3 +150,15 @@ export function resolveChannel<T extends Channel>(channels: readonly T[], select
     `No channel is named or labeled "${selector.name}". Use list_channels to see the available channels.`,
   );
 }
+
+/** Channels of one type, matched by name or short name, case-insensitively. All channels without a type. */
+export function filterByType<T extends { type: string; shortType: string }>(channels: T[], type: string | undefined): T[] {
+  if (!type) return channels;
+  const wanted = type.trim().toLowerCase();
+  const filtered = channels.filter((c) => c.type.toLowerCase() === wanted || c.shortType.toLowerCase() === wanted);
+  if (filtered.length === 0) {
+    const types = [...new Set(channels.map((c) => c.type))].join(', ');
+    throw new MixingStationError(`There are no channels of type "${type}". Available types: ${types}.`);
+  }
+  return filtered;
+}

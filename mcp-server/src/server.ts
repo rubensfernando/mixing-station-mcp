@@ -4,7 +4,9 @@ import { MixingStationSocket } from './client/socket.js';
 import type { Config } from './config.js';
 import { ConsoleReader } from './console.js';
 import { ParameterExplorer } from './parameters.js';
+import { registerMeterTools } from './tools/meters.js';
 import { registerParameterTools } from './tools/parameters.js';
+import { Meters } from './meters.js';
 import { registerReadTools } from './tools/read.js';
 import { registerProcessingTools } from './tools/processing.js';
 import { registerWriteTools } from './tools/write.js';
@@ -42,6 +44,7 @@ export function createMixingStationServer(config: Config, options: ServerOptions
   registerReadTools(server, reader);
   const explorer = new ParameterExplorer(http, reader, socket);
   registerParameterTools(server, reader, explorer);
+  registerMeterTools(server, reader, new Meters(http, reader, socket));
   // Write tools exist only when writes are enabled, so a read-only client never sees them.
   const writer = config.write.enabled ? new ConsoleWriter(http, reader, explorer, config.write) : undefined;
   if (writer) registerWriteTools(server, reader, writer);

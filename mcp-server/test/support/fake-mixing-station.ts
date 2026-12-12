@@ -21,7 +21,11 @@ export interface FakeState {
   definitions?: Record<string, unknown>;
   /** The `name` that `/console/data/paths/{path}` answers for a parameter (a leaf of the tree). */
   leafNames?: Record<string, string>;
+  /** One metering2 entry per `"<type>:<index>"`, as captured: a bare number or an array. */
+  meters?: Record<string, MeterEntry>;
 }
+
+export type MeterEntry = number | number[];
 
 /**
  * The path Mixing Station 3.2.4 resolves a request to: it skips empty segments and reads numeric
@@ -57,6 +61,17 @@ export interface FakeMixingStation {
   /** Changes a value as someone at the console would, pushing it to matching subscriptions. */
   setValue(path: string, value: number | boolean | string): void;
   close(): Promise<void>;
+  /**
+   * Metering frames to send, in order, each keyed like `FakeState.meters`; the last one repeats.
+   * Keys a frame leaves out come from `state.meters`. Empty: every frame is `state.meters`.
+   */
+  meterFrames: Record<string, MeterEntry>[];
+  /** Metering subscriptions still active, on every connection. */
+  meteringSubscriptions(): number;
+  /** Every metering2 subscribe request: its id and how many params it asked for. */
+  meteringRequests: { id: number; params: number }[];
+  /** Drops every WebSocket connection, as when the app closes or the network fails. */
+  dropConnections(): void;
 }
 
 function matches(pattern: string, path: string): boolean {
@@ -192,14 +207,46 @@ export async function startFakeMixingStation(
   };
 
   const wss = new WebSocketServer({ server: http });
+  let meterFrames: Record<string, MeterEntry>[] = [];
+  const metering = new Map<WebSocket, Map<number, { params: { type: number; index: number }[]; sent: number }>>();
+  const meterTimers = new Map<WebSocket, NodeJS.Timeout>();
+  const meteringRequests: { id: number; params: number }[] = [];
+  // Like the real app (3.2.4): frames arrive on /console/metering2/<id> as {"v": [...]}, one entry per
+  // param; an index past the channels gives [], and an RTA the console lacks (TF1) is left out.
+  const meterFrame = (sent: number, params: { type: number; index: number }[]) => {
+    const frame = { ...state.meters, ...(meterFrames[Math.min(sent, meterFrames.length - 1)] ?? {}) };
+    return params.flatMap(({ type, index }) => {
+      const entry = frame[`${type}:${index}`];
+      if (entry !== undefined) return [entry];
+      return type === 10 ? [] : [[]];
+    });
+  };
+  // The metering interval is shared by the whole connection: the last subscription sets it.
+  const restartMetering = (socket: WebSocket, intervalMs: number) => {
+    clearInterval(meterTimers.get(socket));
+    const mine = metering.get(socket)!;
+    if (mine.size === 0) return;
+    const timer = setInterval(() => {
+      for (const [id, subscription] of mine) {
+        if (socket.readyState !== socket.OPEN) return;
+        traffic(socket);
+        socket.send(JSON.stringify({ path: `/console/metering2/${id}`, body: { v: meterFrame(subscription.sent++, subscription.params) } }));
+      }
+    }, Math.min(1000, Math.max(30, intervalMs)));
+    meterTimers.set(socket, timer);
+  };
+
   wss.on('connection', (socket) => {
     const mine = new Map<string, string>();
     subscriptions.set(socket, mine);
+    metering.set(socket, new Map());
     traffic(socket);
     socket.on('ping', () => traffic(socket));
     socket.on('close', () => {
       clearTimeout(idleTimers.get(socket));
+      clearInterval(meterTimers.get(socket));
       subscriptions.delete(socket);
+      metering.delete(socket);
     });
     socket.on('message', (raw) => {
       traffic(socket);
@@ -218,6 +265,17 @@ export async function startFakeMixingStation(
       } else if (message.path === '/console/data/unsubscribe') {
         // Only the exact pattern used to subscribe removes a subscription.
         mine.delete(message.body.path);
+      } else if (message.path === '/console/metering2/subscribe') {
+        // Not acknowledged. An empty params list clears the subscription.
+        const body = message.body as unknown as { id: number; interval: number; params: { type: number; index: number }[] };
+        const subscriptionsOf = metering.get(socket)!;
+        meteringRequests.push({ id: body.id, params: body.params.length });
+        if (body.params.length === 0) subscriptionsOf.delete(body.id);
+        else subscriptionsOf.set(body.id, { params: body.params, sent: 0 });
+        restartMetering(socket, body.interval);
+      } else if (message.path === '/console/metering/unsubscribe') {
+        // Not acknowledged.
+        metering.get(socket)!.delete((message.body as unknown as { id: number }).id);
       } else {
         reply(null, `Unknown path ${message.path}`);
       }
@@ -236,6 +294,19 @@ export async function startFakeMixingStation(
 
   await new Promise<void>((resolve) => http.listen(0, '127.0.0.1', resolve));
   return {
+    get meterFrames() {
+      return meterFrames;
+    },
+    set meterFrames(frames) {
+      meterFrames = frames;
+    },
+    meteringRequests,
+    dropConnections() {
+      for (const client of wss.clients) client.terminate();
+    },
+    meteringSubscriptions() {
+      return [...metering.values()].reduce((total, mine) => total + mine.size, 0);
+    },
     writes,
     get applies() {
       return applies;
