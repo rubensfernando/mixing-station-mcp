@@ -23,9 +23,23 @@ export interface FakeState {
   leafNames?: Record<string, string>;
 }
 
+export interface FakeWrite {
+  path: string;
+  format: string;
+  value: unknown;
+  fade?: number;
+}
+
 export interface FakeMixingStation {
   port: number;
   state: FakeState;
+  /** Every accepted `POST /console/data/set` request, in order. */
+  writes: FakeWrite[];
+  /**
+   * What the console applies for a requested value. Defaults to the value itself. The real console
+   * quantizes levels and silently replaces enum ids it does not support with 0.
+   */
+  applies: (path: string, value: number | boolean | string) => number | boolean | string;
   /** Subscriptions currently open on any connection, as "<format>:<pattern>". */
   activeSubscriptions(): string[];
   /** Changes a value as someone at the console would, pushing it to matching subscriptions. */
@@ -69,6 +83,9 @@ export async function startFakeMixingStation(
   // Like the real app (3.2.4): subscriptions are kept per connection and keyed by the exact pattern;
   // subscribing again to the same pattern replaces its format.
   const subscriptions = new Map<WebSocket, Map<string, string>>();
+  const writes: FakeWrite[] = [];
+  let applies: FakeMixingStation['applies'] = (_path, value) => value;
+  let pushValue: (path: string, value: number | boolean | string) => void = () => {};
 
   const http: Server = createServer((req, res) => {
     const send = (status: number, body: unknown) => {
@@ -77,6 +94,26 @@ export async function startFakeMixingStation(
     };
     const notFound = () => send(404, { errorMsg: 'No data found at path' });
     const url = req.url ?? '';
+    const set = /^\/console\/data\/set\/(.+)\/(val|norm)$/.exec(url);
+    if (req.method === 'POST' && set) {
+      let raw = '';
+      req.on('data', (chunk) => (raw += chunk));
+      req.on('end', () => {
+        if (state.appState.topState !== 'connected') return send(500, { errorMsg: 'No mixer connected' });
+        const path = decodeURIComponent(set[1]!);
+        const body = JSON.parse(raw || '{}') as { value?: number | boolean | string | null; fade?: number };
+        // Like the real app (3.2.4): a branch, an unknown path, and a missing value are rejected.
+        if (nodeAt(state.paths, path)) return send(404, { errorMsg: 'Path exists has no value assigned' });
+        if (!(path in state.values)) return notFound();
+        if (body.value === undefined || body.value === null) return send(400, { errorMsg: "Value can't be null" });
+        writes.push({ path, format: set[2]!, value: body.value, ...(body.fade !== undefined ? { fade: body.fade } : {}) });
+        const applied = applies(path, body.value);
+        pushValue(path, applied);
+        // During a fade the real app answers the target value.
+        return send(200, { fade: 0, format: set[2], value: applied });
+      });
+      return;
+    }
     if (req.method !== 'GET') return send(405, { errorMsg: 'Method not allowed' });
     if (url === '/app/state') return send(200, state.appState);
     if (state.appState.topState !== 'connected') return send(500, { errorMsg: 'No mixer connected' });
@@ -155,20 +192,30 @@ export async function startFakeMixingStation(
     });
   });
 
+  const setValue = (path: string, value: number | boolean | string) => {
+    state.values[path] = value;
+    // One update per connection, even when several of its patterns match the path.
+    for (const [socket, mine] of subscriptions) {
+      const match = [...mine].find(([pattern]) => matches(pattern, path));
+      if (match) push(socket, path, match[1], value);
+    }
+  };
+  pushValue = setValue;
+
   await new Promise<void>((resolve) => http.listen(0, '127.0.0.1', resolve));
   return {
+    writes,
+    get applies() {
+      return applies;
+    },
+    set applies(fn) {
+      applies = fn;
+    },
     port: (http.address() as AddressInfo).port,
     state,
     activeSubscriptions: () =>
       [...subscriptions.values()].flatMap((mine) => [...mine].map(([pattern, format]) => `${format}:${pattern}`)),
-    setValue(path, value) {
-      state.values[path] = value;
-      // One update per connection, even when several of its patterns match the path.
-      for (const [socket, mine] of subscriptions) {
-        const match = [...mine].find(([pattern]) => matches(pattern, path));
-        if (match) push(socket, path, match[1], value);
-      }
-    },
+    setValue,
     close: async () => {
       for (const client of wss.clients) client.terminate();
       await new Promise<void>((resolve) => wss.close(() => resolve()));

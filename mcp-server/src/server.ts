@@ -6,6 +6,8 @@ import { ConsoleReader } from './console.js';
 import { ParameterExplorer } from './parameters.js';
 import { registerParameterTools } from './tools/parameters.js';
 import { registerReadTools } from './tools/read.js';
+import { registerWriteTools } from './tools/write.js';
+import { ConsoleWriter } from './writes.js';
 
 export const SERVER_NAME = 'mixing-station';
 export const SERVER_VERSION = '0.1.0';
@@ -36,7 +38,10 @@ export function createMixingStationServer(config: Config, options: ServerOptions
     },
   );
   registerReadTools(server, reader);
-  registerParameterTools(server, reader, new ParameterExplorer(http, reader, socket));
+  const explorer = new ParameterExplorer(http, reader, socket);
+  registerParameterTools(server, reader, explorer);
+  // Write tools exist only when writes are enabled, so a read-only client never sees them.
+  if (config.write.enabled) registerWriteTools(server, reader, new ConsoleWriter(http, reader, explorer, config.write));
 
   return { server, close: () => socket.close() };
 }

@@ -1,6 +1,6 @@
 import { encodePath, type MixingStationHttp } from './client/http.js';
 import { matchesPattern, type MixingStationSocket, type ValueFormat } from './client/socket.js';
-import type { DefinitionResponse, ParameterValue, PathNode } from './client/types.js';
+import type { DefinitionResponse, ParameterDefinition, ParameterValue, PathNode } from './client/types.js';
 import { channelsFromInfo, type ConsoleReader } from './console.js';
 import { MixingStationError } from './errors.js';
 
@@ -128,7 +128,7 @@ export class ParameterExplorer {
   ) {}
 
   /** Labels by channel index, such as "0" → "Input 1". */
-  private async channelLabels(): Promise<Map<string, string>> {
+  async channelLabels(): Promise<Map<string, string>> {
     return new Map(channelsFromInfo(await this.reader.consoleInfo()).map((c) => [String(c.index), c.label]));
   }
 
@@ -177,14 +177,19 @@ export class ParameterExplorer {
     };
   }
 
-  async describe(path: string): Promise<ParameterDescription> {
+  /** The parameter's definition as Mixing Station gives it. Branches and unknown paths are errors. */
+  async definition(path: string): Promise<ParameterDefinition> {
     const answer = await this.http
       .get<DefinitionResponse>(`/console/data/definitions2/${encodePath(path)}`)
       .catch(unknownPath(path));
-    const definition = answer.value;
-    if (!definition) {
+    if (!answer.value) {
       throw new MixingStationError(`"${path}" is a branch, not a parameter. Use browse_parameters to list what it holds.`);
     }
+    return answer.value;
+  }
+
+  async describe(path: string): Promise<ParameterDescription> {
+    const definition = await this.definition(path);
     return {
       path,
       title: titleOf(definition.title),

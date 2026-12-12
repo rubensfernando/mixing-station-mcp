@@ -1,20 +1,9 @@
-import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { type FakeMixingStation, type FakeState, startFakeMixingStation } from './support/fake-mixing-station.js';
+import { type FakeMixingStation, startFakeMixingStation } from './support/fake-mixing-station.js';
 import { connectHarness, type Harness } from './support/harness.js';
+import { qu24State } from './support/qu24.js';
 
-function fixture<T>(name: string): T {
-  return JSON.parse(readFileSync(new URL(`./fixtures/${name}`, import.meta.url), 'utf8')) as T;
-}
-
-/**
- * Mixing Station 3.2.4 with an offline Allen & Heath Qu-24. qu24-offline.json is described in
- * qu24.test.ts; qu24-parameters.json came from an earlier Qu-24-only capture script, with every
- * parameter at its offline default (high-pass filters off at 20).
- */
-const offline = fixture<FakeState>('qu24-offline.json');
-const parameters = fixture<Required<Pick<FakeState, 'paths' | 'definitions' | 'leafNames' | 'values'>>>('qu24-parameters.json');
-const qu24: FakeState = { ...offline, ...parameters, values: { ...offline.values, ...parameters.values } };
+const qu24 = qu24State();
 
 let fake: FakeMixingStation;
 let mcp: Harness;
@@ -255,7 +244,7 @@ describe('watch_parameters', () => {
 
   it('keeps the connection open through a quiet watch, which Mixing Station would otherwise close as idle', async () => {
     const strict = await startFakeMixingStation(qu24, { idleTimeoutMs: 600 });
-    const client = await connectHarness(strict.port, 2000, 200);
+    const client = await connectHarness(strict.port, { keepAliveMs: 200 });
     try {
       const pending = client.call('watch_parameters', { paths: ['ch.0.mix.lvl'], seconds: 2 });
       await sleep(1500);
