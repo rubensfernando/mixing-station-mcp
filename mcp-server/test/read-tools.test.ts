@@ -32,6 +32,7 @@ describe('read-only tools', () => {
       'browse_parameters',
       'describe_parameter',
       'get_channel',
+      'get_channel_processing',
       'get_console_info',
       'get_mix_overview',
       'get_status',

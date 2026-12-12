@@ -10,6 +10,8 @@ export interface WriteConfig {
   bringUpDb: number;
   /** Fade applied to level changes, in milliseconds. */
   fadeMs: number;
+  /** Hard ceiling for parametric EQ band gain, in dB. */
+  maxEqBoostDb: number;
 }
 
 export interface Config {
@@ -23,7 +25,7 @@ export const DEFAULT_CONFIG: Config = {
   host: '127.0.0.1',
   port: 8080,
   timeoutMs: 5000,
-  write: { enabled: false, maxLevelDb: 0, maxStepDb: 6, bringUpDb: -20, fadeMs: 200 },
+  write: { enabled: false, maxLevelDb: 0, maxStepDb: 6, bringUpDb: -20, fadeMs: 200, maxEqBoostDb: 6 },
 };
 
 function readInteger(env: NodeJS.ProcessEnv, name: string, fallback: number, min: number, max: number): number {
@@ -66,6 +68,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       maxStepDb: readNumber(env, 'MIXING_STATION_MAX_STEP_DB', DEFAULT_CONFIG.write.maxStepDb, 0, 40),
       bringUpDb: readNumber(env, 'MIXING_STATION_BRING_UP_DB', DEFAULT_CONFIG.write.bringUpDb, -90, 0),
       fadeMs: readNumber(env, 'MIXING_STATION_FADE_MS', DEFAULT_CONFIG.write.fadeMs, 0, 10000),
+      maxEqBoostDb: readNumber(env, 'MIXING_STATION_MAX_EQ_BOOST_DB', DEFAULT_CONFIG.write.maxEqBoostDb, 0, 20),
     },
   };
 }

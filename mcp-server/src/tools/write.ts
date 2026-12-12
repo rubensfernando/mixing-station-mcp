@@ -7,12 +7,12 @@ import { MixingStationError } from '../errors.js';
 import type { ConsoleWriter, PreparedWrite } from '../writes.js';
 import { toolResult } from './result.js';
 
-const DESTRUCTIVE = { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false } as const;
+export const DESTRUCTIVE = { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false } as const;
 
 // Starts ticked and is optional, so Accept alone approves; unticking it and accepting refuses.
 const APPROVAL = z.object({ approve: z.boolean().default(true).describe('Untick to refuse the change.') });
 
-const SAFETY_NOTE =
+export const SAFETY_NOTE =
   'Values are checked against the parameter definition, levels cannot exceed the configured ceiling, and level ' +
   'changes fade. Large increases and high-risk changes (phantom power, preamp gain, routing, muting or lowering the ' +
   'main output or a DCA) ask the person at the client to approve; they are refused when the person declines or the ' +
@@ -25,7 +25,7 @@ type Context = { mcpReq: { inputResponses?: Record<string, unknown> } };
  * approval. The approval key is a fingerprint of the planned changes: if anything changed between
  * the question and the answer, the old answer does not match and the person is asked again.
  */
-async function applyWithApproval(
+export async function applyWithApproval(
   server: McpServer,
   writer: ConsoleWriter,
   ctx: Context,
@@ -63,11 +63,11 @@ async function applyWithApproval(
   });
 }
 
-function failure(text: string): CallToolResult {
+export function failure(text: string): CallToolResult {
   return { content: [{ type: 'text', text }], isError: true };
 }
 
-async function prepared(body: () => Promise<PreparedWrite[]>): Promise<PreparedWrite[] | CallToolResult> {
+export async function prepared(body: () => Promise<PreparedWrite[]>): Promise<PreparedWrite[] | CallToolResult> {
   try {
     return await body();
   } catch (error) {

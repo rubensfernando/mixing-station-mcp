@@ -34,6 +34,12 @@ const ROUTING_SEGMENTS = new Set(['routing', 'outRouting', 'fxRouting', 'dirOut'
 const HEADAMP_PARAMETERS = new Set(['+48v', 'gain', 'pad']);
 const PROTECTED_TYPES = new Set(['main', 'dca']);
 
+/** Parametric EQ gain: `...peq.bands.<n>.gain`, and `...peq.selBand.gain`, which moves the selected band. */
+export function isEqGainPath(path: string): boolean {
+  const segments = path.split('.');
+  return segments.at(-1) === 'gain' && segments.includes('peq');
+}
+
 /** Fader and send levels: `...mix.lvl` and `...mix.sends.<n>.lvl`. */
 export function isLevelPath(path: string): boolean {
   const segments = path.split('.');
@@ -136,6 +142,9 @@ export function planWrite(request: WriteRequest, limits: WriteConfig): WritePlan
   // Fail closed: a channel path whose channel is unknown would skip the Main and DCA checks.
   if (path.split('.')[0] === 'ch' && request.channelType === undefined) {
     refuse(`"${path}" names no channel on this console. Use list_channels to see the channel indices.`);
+  }
+  if (isEqGainPath(path) && typeof value === 'number' && value > limits.maxEqBoostDb) {
+    refuse(`${value} dB is above the ${limits.maxEqBoostDb} dB ceiling for EQ gain (MIXING_STATION_MAX_EQ_BOOST_DB), so "${path}" was not changed.`);
   }
   const approval = approvalReason(request, value, limits);
   return {

@@ -3,7 +3,7 @@ import { type FakeMixingStation, startFakeMixingStation } from './support/fake-m
 import { connectHarness, type Harness, type HarnessOptions } from './support/harness.js';
 import { qu24State } from './support/qu24.js';
 
-const WRITE_TOOLS = ['set_channel_mix', 'set_parameter'];
+const WRITE_TOOLS = ['set_channel_mix', 'set_channel_processing', 'set_parameter'];
 
 /**
  * Qu-24 fixture (see support/qu24.ts). Input 1 (ch.0) is at -5.04 dB and unmuted, Input 4 (ch.3) at
@@ -24,6 +24,8 @@ function state() {
     'ch.0.routing.srcCfg.0': 0,
     'ch.0.cfg.srcSel': 0,
     'ch.0.dyn.mode': 0,
+    'ch.0.peq.bands.1.gain': 0,
+    'ch.0.peq.selBand.gain': 0,
     'ch.0.dyn.ratio': 1, // 1:1, the offline default; an enum ratio's "val" is the ratio itself.
     'ch.0.mix.sends.0.lvl': -90,
     'ch.0.dyn.gain': 0,
@@ -122,6 +124,22 @@ describe('the level ceiling', () => {
   it('follows the configured ceiling', async () => {
     const strict = await writer({ write: { maxLevelDb: -10 } });
     expect((await strict.call('set_channel_mix', { index: 0, levelDb: -8 })).text).toMatch(/above the -10 dB ceiling/);
+  });
+});
+
+describe('the EQ boost ceiling', () => {
+  it.each(['ch.0.peq.bands.1.gain', 'ch.0.peq.selBand.gain'])('refuses EQ gain above it on "%s", stating the limit', async (path) => {
+    const result = await mcp.call('set_parameter', { path, value: 6.5 });
+    expect(result.isError).toBe(true);
+    expect(result.text).toBe(`6.5 dB is above the 6 dB ceiling for EQ gain (MIXING_STATION_MAX_EQ_BOOST_DB), so "${path}" was not changed.`);
+    expect(fake.writes).toEqual([]);
+    expect(mcp.approvalRequests).toEqual([]);
+  });
+
+  it('allows a boost up to it, and follows the configured ceiling', async () => {
+    expect((await mcp.call('set_parameter', { path: 'ch.0.peq.bands.1.gain', value: 6 })).isError).toBe(false);
+    const strict = await writer({ write: { maxEqBoostDb: 2 } });
+    expect((await strict.call('set_parameter', { path: 'ch.0.peq.bands.1.gain', value: 3 })).text).toMatch(/above the 2 dB ceiling for EQ gain/);
   });
 });
 
