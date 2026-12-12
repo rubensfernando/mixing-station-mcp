@@ -26,6 +26,17 @@ export interface WatchResult {
   updates: { path: string; value: ParameterValue }[];
 }
 
+/** One `metering2` request item: type 1 is a channel with its dynamics, type 10 the RTA. */
+export interface MeterParam {
+  type: number;
+  index: number;
+}
+
+/** One entry of a metering frame: a bare number for one value, or an array. */
+export type MeterEntry = number | number[];
+
+const METER_PREFIX = '/console/metering2/';
+
 interface Collector {
   patterns: string[][];
   format: ValueFormat;
@@ -49,6 +60,8 @@ export class MixingStationSocket {
   private socket: WebSocket | undefined;
   private opening: Promise<WebSocket> | undefined;
   private readonly collectors = new Set<Collector>();
+  private readonly meterListeners = new Map<number, (v: unknown) => void>();
+  private nextMeterId = 1;
   private queue: Promise<unknown> = Promise.resolve();
   private closed = false;
 
@@ -107,6 +120,42 @@ export class MixingStationSocket {
         settle.dispose();
       }
       return { initial: initial ?? new Map(), updates };
+    });
+  }
+
+  /**
+   * Subscribes to metering, one subscription per group, records every frame for `durationMs`, and
+   * removes the subscriptions before resolving, also on failure. Answers the frames of each group,
+   * each frame holding one entry per param. Runs alone: the metering interval is global per client.
+   */
+  meter(groups: readonly MeterParam[][], options: { intervalMs: number; durationMs: number }): Promise<MeterEntry[][][]> {
+    return this.enqueue(async () => {
+      const socket = await this.open();
+      const ids = groups.map(() => this.nextMeterId++);
+      const frames: MeterEntry[][][] = groups.map(() => []);
+      // With a single param, Mixing Station sends that param's entry itself as "v", not a list of entries.
+      ids.forEach((id, i) =>
+        this.meterListeners.set(id, (v) => frames[i]!.push(groups[i]!.length === 1 ? [v as MeterEntry] : (v as MeterEntry[]))),
+      );
+      let onClose!: () => void;
+      const lost = new Promise<'lost'>((resolve) => (onClose = () => resolve('lost')));
+      socket.once('close', onClose);
+      let timer: NodeJS.Timeout | undefined;
+      try {
+        groups.forEach((params, i) =>
+          this.send(socket, '/console/metering2/subscribe', { id: ids[i], interval: options.intervalMs, binary: false, params }),
+        );
+        const ended = await Promise.race([new Promise<'done'>((resolve) => (timer = setTimeout(() => resolve('done'), options.durationMs))), lost]);
+        if (ended === 'lost') throw new MixingStationError('The connection to Mixing Station was lost during the meter sample. Try again.');
+      } finally {
+        clearTimeout(timer);
+        socket.off('close', onClose);
+        for (const id of ids) {
+          this.meterListeners.delete(id);
+          if (socket.readyState === WebSocket.OPEN) this.send(socket, '/console/metering/unsubscribe', { id });
+        }
+      }
+      return frames;
     });
   }
 
@@ -242,7 +291,13 @@ export class MixingStationSocket {
     } catch {
       return;
     }
-    if (typeof message?.path !== 'string' || !message.path.startsWith(VALUE_PREFIX) || message.error) return;
+    if (typeof message?.path !== 'string' || message.error) return;
+    if (message.path.startsWith(METER_PREFIX)) {
+      const v = (message.body as { v?: unknown } | null)?.v;
+      if (v !== undefined) this.meterListeners.get(Number(message.path.slice(METER_PREFIX.length)))?.(v);
+      return;
+    }
+    if (!message.path.startsWith(VALUE_PREFIX)) return;
 
     // Updates arrive on /console/data/get/<path>; the format is in the body, not in the path.
     const dataPath = message.path.slice(VALUE_PREFIX.length);

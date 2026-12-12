@@ -47,6 +47,24 @@ The app serves its own endpoint list at `http://<host>:<port>` once REST is enab
 - Two overlapping patterns in the same format deliver each update once, and the second pattern gets no initial value for the paths the first already covers.
 - Subscribing to the same path in another format replaces the format, and unsubscribing either format then stops the path entirely. Mixing formats on overlapping patterns once left updates flowing after both were unsubscribed: keep one format per connection at a time.
 
+## Metering
+
+Observed on Mixing Station 3.2.4 in offline mode on the Qu-24, X32, TF1, SQ-5, and Ui24. The public docs describe the request; these are the details they leave out or get wrong.
+
+- Subscribe over the WebSocket with `{"path": "/console/metering2/subscribe", "method": "POST", "body": {"id", "interval", "binary": false, "params": [{"type", "index"}]}}`. Type 1 is a channel with its dynamics, type 10 the RTA. There is no acknowledgement.
+- Frames arrive as `{"path": "/console/metering2/<id>", "body": {"v": [...]}}`, with no `method`, every `interval` ms.
+- `v` holds one entry per param, in request order. **With a single param, `v` is that param's entry itself**: the RTA's band list, a channel's array, or even a bare number.
+- **Channel entries:**
+  - A channel with one meter gives a **bare number**, not a one-item array.
+  - Otherwise an entry is an array: 1 or 2 meters (L, R), then 2 values for a gate, or 4 for a gate and a compressor: `[gate input, gate GR, comp input, comp GR]`.
+  - The entry size alone tells the layout. The `stereo` flag of `/console/information` does not: the Qu-24 and X32 Main reports `false` yet sends L and R.
+  - The parameter tree does not tell the layout either. Some SQ-5 and Ui24 channels have `dyn` in the tree but send no dynamics values.
+  - A console may send a gate part for a channel without a gate: the Qu-24 Mix and Main send `-100, 0` there.
+- An index past the channels gives an empty entry `[]`. A console without an RTA (TF1, whose `rtaFrequencies` is empty) leaves the type 10 entry out of `v`.
+- `POST /console/metering/unsubscribe` with `{"id"}` stops the frames. Unacknowledged; at most one frame already on its way still arrives.
+- **Offline meters are silent:** channels read -90 (-100 on some SQ-5 and Ui24 channels), RTA bands -100, and gain reduction 0 or -90.
+- **RTA bands** (`rtaFrequencies`): Qu-24 31 (20 Hz to 20 kHz), X32 100, SQ-5 62, Ui24 122, TF1 none.
+
 ## Parameters
 
 | Path | Meaning |
