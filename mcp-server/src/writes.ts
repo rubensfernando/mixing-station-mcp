@@ -11,6 +11,25 @@ export interface PreparedWrite extends WritePlan {
   channel?: string;
   /** Size of the parameter's range, to tell console rounding from a replaced value. */
   span?: number;
+  /** An enum's entries, in the definition's order. */
+  enums?: EnumEntry[];
+}
+
+type EnumEntry = { id: number; name: string };
+
+/**
+ * An enum's "norm" is its position in the definition's list. Its "val" is usually the entry's id, but
+ * not always: an enum compressor ratio's "val" is the ratio itself. So enums are read and written by
+ * position and reported by id.
+ */
+function idAt(enums: EnumEntry[], norm: unknown): ParameterValue {
+  const entry = typeof norm === 'number' ? enums[Math.round(norm * (enums.length - 1))] : undefined;
+  if (!entry) throw new MixingStationError(`Mixing Station answered ${JSON.stringify(norm)}, which is not a position in the list.`);
+  return entry.id;
+}
+
+function normOf(enums: EnumEntry[], id: unknown): number {
+  return enums.length > 1 ? enums.findIndex((entry) => entry.id === id) / (enums.length - 1) : 0;
 }
 
 export interface AppliedWrite {
@@ -38,43 +57,52 @@ export class ConsoleWriter {
   ) {}
 
   /** The value a write starts from: the target of a fade still running, or the console's value. */
-  async current(path: string): Promise<ParameterValue> {
+  async current(path: string, enums?: EnumEntry[]): Promise<ParameterValue> {
     const fade = this.fading.get(path);
     if (fade && fade.until > Date.now()) return fade.target;
-    const answer = await this.http.get<ValueResponse>(`/console/data/get/${encodePath(path)}/val`).catch((error: unknown) => {
+    const format = enums ? 'norm' : 'val';
+    const answer = await this.http.get<ValueResponse>(`/console/data/get/${encodePath(path)}/${format}`).catch((error: unknown) => {
       if (error instanceof MixingStationError && error.status === 404) {
         throw new MixingStationError(`There is no parameter at "${path}". Use browse_parameters to see what exists.`);
       }
       throw error;
     });
-    return answer.value;
+    return enums ? idAt(enums, answer.value) : answer.value;
   }
 
   async prepare(path: string, value: unknown): Promise<PreparedWrite> {
     checkWritablePath(path);
     const definition = await this.explorer.definition(path);
-    const current = await this.current(path);
+    const enums = definition.type === 'enum' ? definition.enums : undefined;
+    const current = await this.current(path, enums);
     const [root, index] = path.split('.');
     const channel =
       root === 'ch' ? channelsFromInfo(await this.reader.consoleInfo()).find((c) => String(c.index) === index) : undefined;
     const plan = planWrite({ path, value, definition, current, channelType: channel?.type }, this.limits);
     const span = typeof definition.min === 'number' && typeof definition.max === 'number' ? definition.max - definition.min : undefined;
-    return { ...plan, ...(channel ? { channel: channel.label } : {}), ...(span !== undefined ? { span } : {}) };
+    return {
+      ...plan,
+      ...(channel ? { channel: channel.label } : {}),
+      ...(span !== undefined ? { span } : {}),
+      ...(enums ? { enums } : {}),
+    };
   }
 
   async apply(plan: PreparedWrite): Promise<AppliedWrite> {
-    const answer = await this.http.post<ValueResponse>(`/console/data/set/${encodePath(plan.path)}/val`, {
-      value: plan.value,
+    const { enums } = plan;
+    const answer = await this.http.post<ValueResponse>(`/console/data/set/${encodePath(plan.path)}/${enums ? 'norm' : 'val'}`, {
+      value: enums ? normOf(enums, plan.value) : plan.value,
       ...(plan.fadeMs ? { fade: plan.fadeMs } : {}),
     });
+    const applied = enums ? idAt(enums, answer.value) : answer.value;
     if (plan.fadeMs) this.fading.set(plan.path, { target: plan.value, until: Date.now() + plan.fadeMs + 100 });
     return {
       path: plan.path,
       ...(plan.channel ? { channel: plan.channel } : {}),
       previous: plan.previous,
       requested: plan.value,
-      applied: answer.value,
-      ...(adjusted(plan, answer.value) ? { adjusted: true as const } : {}),
+      applied,
+      ...(adjusted(plan, applied) ? { adjusted: true as const } : {}),
       ...(plan.fadeMs ? { fadeMs: plan.fadeMs } : {}),
     };
   }

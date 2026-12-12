@@ -24,6 +24,7 @@ function state() {
     'ch.0.routing.srcCfg.0': 0,
     'ch.0.cfg.srcSel': 0,
     'ch.0.dyn.mode': 0,
+    'ch.0.dyn.ratio': 1, // 1:1, the offline default; an enum ratio's "val" is the ratio itself.
     'ch.0.mix.sends.0.lvl': -90,
     'ch.0.dyn.gain': 0,
     'mutegrp.0.mute': false,
@@ -270,6 +271,12 @@ describe('set_parameter validation against the definition', () => {
   it('accepts an enum by name and sends its id', async () => {
     const result = await mcp.call('set_parameter', { path: 'ch.0.dyn.mode', value: 'manual rms' });
     expect(result.data).toMatchObject({ changes: [{ requested: 1, applied: 1 }] });
+  });
+
+  it('writes an enum by its position, since a ratio enum\'s "val" is the ratio and not the id', async () => {
+    const result = await mcp.call('set_parameter', { path: 'ch.0.dyn.ratio', value: '4:1' });
+    expect(result.data).toMatchObject({ changes: [{ previous: 0, requested: 12, applied: 12 }] });
+    expect(fake.state.values['ch.0.dyn.ratio']).toBe(4);
   });
 
   it('reports when the console applied something other than what was asked', async () => {

@@ -96,6 +96,22 @@ export async function startFakeMixingStation(
   // subscribing again to the same pattern replaces its format.
   const subscriptions = new Map<WebSocket, Map<string, string>>();
   const writes: FakeWrite[] = [];
+
+  // Like the real app (3.2.4, Qu-24, X32, TF, SQ, Ui24): an enum's "norm" is its position in the
+  // definition's list, from 0 to 1. Its "val" is the entry's id, except for an enum compressor ratio,
+  // whose "val" is the ratio itself ("4:1" is 4, and "Inf." is 1000 on the Qu-24).
+  const enumEntries = (path: string) =>
+    (state.definitions?.[path] as { enums?: { id: number; name: string }[] } | undefined)?.enums;
+  const entryValue = (path: string, entry: { id: number; name: string }) =>
+    path.endsWith('dyn.ratio') ? (entry.name.startsWith('Inf') ? 1000 : Number.parseFloat(entry.name)) : entry.id;
+  const fromNorm = (path: string, norm: number) => {
+    const entries = enumEntries(path)!;
+    return entryValue(path, entries[Math.round(norm * (entries.length - 1))]!);
+  };
+  const toNorm = (path: string, current: unknown) => {
+    const entries = enumEntries(path)!;
+    return entries.findIndex((entry) => entryValue(path, entry) === current) / (entries.length - 1);
+  };
   let applies: FakeMixingStation['applies'] = (_path, value) => value;
   let pushValue: (path: string, value: number | boolean | string) => void = () => {};
 
@@ -119,10 +135,12 @@ export async function startFakeMixingStation(
         if (!(path in state.values)) return notFound();
         if (body.value === undefined || body.value === null) return send(400, { errorMsg: "Value can't be null" });
         writes.push({ path, format: set[2]!, value: body.value, ...(body.fade !== undefined ? { fade: body.fade } : {}) });
-        const applied = applies(path, body.value);
+        const enumNorm = set[2] === 'norm' && enumEntries(path);
+        const requested = enumNorm ? fromNorm(path, Number(body.value)) : body.value;
+        const applied = applies(path, requested);
         pushValue(path, applied);
         // During a fade the real app answers the target value.
-        return send(200, { fade: 0, format: set[2], value: applied });
+        return send(200, { fade: 0, format: set[2], value: enumNorm ? toNorm(path, applied) : applied });
       });
       return;
     }
@@ -153,7 +171,9 @@ export async function startFakeMixingStation(
     const value = /^\/console\/data\/get\/(.+)\/(val|norm)$/.exec(url);
     const valuePath = value && appPath(value[1]!);
     if (valuePath && valuePath in state.values) {
-      return send(200, { fade: 0, format: value[2], value: state.values[valuePath] });
+      const current = state.values[valuePath]!;
+      const answer = value[2] === 'norm' && enumEntries(valuePath) ? toNorm(valuePath, current) : current;
+      return send(200, { fade: 0, format: value[2], value: answer });
     }
     return notFound();
   });
