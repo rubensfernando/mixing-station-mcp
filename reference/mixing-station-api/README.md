@@ -81,6 +81,10 @@ Observed on Mixing Station 3.2.4 with an offline Qu-24 (the fade also with an of
 
 So a client cannot rely on the app to enforce definitions, and must compare the answer with what it asked for.
 
+### Offline values out of range
+
+Offline mode does not initialize every parameter. On a freshly started offline Qu-24, Input 1's compressor attack reads `val` 0.001 with `norm` -0.83 (range 0.3 to 300), release 0.001 with `norm` -3.84 (range 100 to 2000), and make-up gain -90 dB with `norm` -5.0 (range 0 to 18 dB). Gate attack and release read their minimum with negative `norm`. Values written through the API land in range. A value outside its definition's range in offline mode is not a read error.
+
 ### Enums: `val` and `norm`
 
 An enum's `norm` is its **position** in the definition's `enums` list, from 0 to 1: position / (entries - 1). Reading and writing `norm` follows that order on every enum surveyed (Qu-24, X32, TF1, SQ-5, Ui24), including the X32 EQ band types, whose ids are not in list order.
