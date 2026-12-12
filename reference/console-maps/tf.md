@@ -22,3 +22,4 @@ As reported by Mixing Station 3.2.4 in **offline mode** (series "TF", model `TF1
 - Top of the parameter tree: `ch`, `fx`, `headamp`, `mutegrp`, `routing`.
 - Processing on Input 1: 4 EQ bands with `freq` (Hz), `gain` (±18 dB), and `q`; `type` on bands 1 and 4, and band 4 also has `on`. The compressor ratio is a float from 1 to 25.5. Release and hold have no unit in the definition; they are in ms (release 8.5 to 42700, gate release 3.3 to 42700), as the UI showed for values written through the API.
 - No RTA: `rtaFrequencies` is empty, and metering type 10 sends nothing.
+- Graphic EQ: `ch.<n>.geq.on` and 31 bands `ch.<n>.geq.levels.<0-30>` (-15 to +15 dB) on Mix and Main.
