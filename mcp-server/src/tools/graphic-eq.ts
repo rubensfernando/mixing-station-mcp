@@ -40,7 +40,9 @@ export function registerGraphicEqTools(server: McpServer, reader: ConsoleReader,
       title: 'Set a graphic EQ',
       description:
         "Change bands of one output channel's graphic EQ by frequency, absolutely (gainDb) or relatively " +
-        '(gainChangeDb, such as -3 to cut 3 dB), or switch it on or off. The frequency must be one of the EQ\'s ' +
+        '(gainChangeDb, such as -3 to cut 3 dB), or switch it on or off. This is the graphic EQ, not the parametric ' +
+        'EQ (set_channel_processing). Outputs have both: when a request does not say which EQ, ask which EQ the ' +
+        "person means before changing either. The frequency must be one of the EQ's " +
         `bands; get_graphic_eq lists them. ${BANDS_NOTE}Band gain has the EQ boost ceiling ` +
         `(MIXING_STATION_MAX_EQ_BOOST_DB). ${SAFETY_NOTE}`,
       inputSchema: z.object({

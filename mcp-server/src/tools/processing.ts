@@ -52,7 +52,9 @@ export function registerProcessingTools(
     {
       title: 'Set channel processing',
       description:
-        "Change one channel's high-pass filter, EQ bands, gate, or compressor; give only what changes. " +
+        "Change one channel's high-pass filter, parametric EQ bands, gate, or compressor; give only what changes. " +
+        'This is the parametric EQ, not the graphic EQ (set_graphic_eq). Outputs such as mixes have both: when a ' +
+        'request on an output does not say which EQ, ask which EQ the person means before changing either. ' +
         TERMS +
         'Use get_channel_processing first to see what the channel has. EQ gain has its own ceiling ' +
         `(MIXING_STATION_MAX_EQ_BOOST_DB). ${SAFETY_NOTE}`,

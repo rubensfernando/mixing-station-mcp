@@ -123,3 +123,17 @@ describe('Qu-24 graphic EQ', () => {
     expect(fake.writes).toEqual([expect.objectContaining({ path: 'ch.31.geq.on', value: false })]);
   });
 });
+
+describe('telling the graphic EQ from the parametric EQ', () => {
+  // An agent asked to "cut 3 dB at 2.5 kHz on Mix 1" moved Mix 1's parametric EQ: outputs have both.
+  it('names which EQ each tool changes, and asks the agent to clarify a request that names neither', async () => {
+    fake = await startFakeMixingStation(load('qu24-prepared.json'));
+    const descriptions = await (await writer()).toolDescriptions();
+    expect(descriptions['set_channel_processing']).toMatch(/parametric EQ/);
+    expect(descriptions['set_channel_processing']).toMatch(/not the graphic EQ/);
+    expect(descriptions['set_graphic_eq']).toMatch(/not the parametric EQ/);
+    for (const tool of ['set_channel_processing', 'set_graphic_eq']) {
+      expect(descriptions[tool]).toMatch(/ask which EQ/);
+    }
+  });
+});
