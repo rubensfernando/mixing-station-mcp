@@ -158,3 +158,26 @@ describe('sample_rta', () => {
     expect(result.text).toBe('This console reports no RTA bands.');
   });
 });
+
+describe('meter scale', () => {
+  // On a Qu-24 the Mixing Station meter scale tops out at +18, where the console lights Pk: checked on a real
+  // console with audio (#32). The console reports that headroom as dbfsOffset (Qu-24 and SQ 18; X32, TF, Ui24 0).
+  it.each([
+    ['qu24-prepared.json', 18],
+    ['sq-offline.json', 18],
+    ['x32-offline.json', 0],
+  ])('states where %s clips, on meters and the RTA', async (fixture, clipDb) => {
+    await start(fixture);
+    expect((await mcp.call('sample_meters', { seconds: 1, index: 0 })).data).toMatchObject({ clipDb });
+    expect((await mcp.call('sample_rta', { seconds: 1 })).data).toMatchObject({ clipDb });
+  });
+
+  it('explains the scale and what gain reduction means', async () => {
+    await start('qu24-prepared.json');
+    const descriptions = await mcp.toolDescriptions();
+    for (const tool of ['sample_meters', 'sample_rta']) expect(descriptions[tool]).toMatch(/clipDb/);
+    expect(descriptions['sample_meters']).toMatch(/-110 is silence/);
+    expect(descriptions['sample_meters']).toMatch(/deepest reduction over the sample/);
+    expect(descriptions['sample_meters']).toMatch(/a closed gate reads its range/);
+  });
+});

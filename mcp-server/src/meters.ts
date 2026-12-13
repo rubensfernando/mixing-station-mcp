@@ -1,6 +1,6 @@
 import type { MixingStationHttp } from './client/http.js';
 import type { MeterEntry, MeterParam, MixingStationSocket } from './client/socket.js';
-import type { PathNode } from './client/types.js';
+import type { ConsoleInformation, PathNode } from './client/types.js';
 import type { Channel, ConsoleReader } from './console.js';
 import { MixingStationError } from './errors.js';
 
@@ -34,6 +34,11 @@ export interface ChannelMeter extends Level {
 
 function level(samples: number[]): Level {
   return { peakDb: Math.max(...samples), averageDb: samples.reduce((sum, v) => sum + v, 0) / samples.length };
+}
+
+/** Where the meter scale clips: Mixing Station shows meters with the console's dbfsOffset of headroom above 0. */
+function clipDbOf(info: ConsoleInformation): number {
+  return info.dbfsOffset ?? 0;
 }
 
 function dynamics(input: number[], reduction: number[]): Dynamics {
@@ -77,9 +82,10 @@ export class Meters {
     private readonly socket: MixingStationSocket,
   ) {}
 
-  async channels(channels: Channel[], seconds: number): Promise<{ seconds: number; frames: number; channels: ChannelMeter[] }> {
+  async channels(channels: Channel[], seconds: number): Promise<{ seconds: number; clipDb: number; frames: number; channels: ChannelMeter[] }> {
     const groups: Channel[][] = [];
     for (let i = 0; i < channels.length; i += CHANNELS_PER_SUBSCRIPTION) groups.push(channels.slice(i, i + CHANNELS_PER_SUBSCRIPTION));
+    const clipDb = clipDbOf(await this.reader.consoleInfo());
     const tree = await this.http.get<PathNode>('/console/data/paths/ch');
     const frames = await this.socket.meter(
       groups.map((group) => group.map((channel): MeterParam => ({ type: 1, index: channel.index }))),
@@ -94,16 +100,17 @@ export class Meters {
         ),
       ),
     );
-    return { seconds, frames: Math.min(...frames.map((f) => f.length)), channels: result };
+    return { seconds, clipDb, frames: Math.min(...frames.map((f) => f.length)), channels: result };
   }
 
-  async rta(seconds: number): Promise<{ seconds: number; frames: number; bands: ({ frequencyHz: number } & Level)[] }> {
-    const frequencies = (await this.reader.consoleInfo()).rtaFrequencies ?? [];
+  async rta(seconds: number): Promise<{ seconds: number; clipDb: number; frames: number; bands: ({ frequencyHz: number } & Level)[] }> {
+    const info = await this.reader.consoleInfo();
+    const frequencies = info.rtaFrequencies ?? [];
     if (frequencies.length === 0) throw new MixingStationError('This console reports no RTA bands.');
     const [frames] = await this.socket.meter([[{ type: 10, index: 0 }]], { intervalMs: INTERVAL_MS, durationMs: seconds * 1000 });
     const entries = frames!.map((frame) => frame[0]).filter((entry): entry is number[] => Array.isArray(entry) && entry.length > 0);
     if (entries.length === 0) throw new MixingStationError(`No RTA frame arrived within ${seconds} s. Try again.`);
     const bands = frequencies.map((frequencyHz, i) => ({ frequencyHz, ...level(column(entries, i)) }));
-    return { seconds, frames: entries.length, bands };
+    return { seconds, clipDb: clipDbOf(info), frames: entries.length, bands };
   }
 }

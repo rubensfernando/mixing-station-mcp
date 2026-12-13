@@ -65,6 +65,17 @@ Observed on Mixing Station 3.2.4 in offline mode on the Qu-24, X32, TF1, SQ-5, a
 - **Offline meters are silent:** channels read -90 (-100 on some SQ-5 and Ui24 channels), RTA bands -100, and gain reduction 0 or -90.
 - **RTA bands** (`rtaFrequencies`): Qu-24 31 (20 Hz to 20 kHz), X32 100, SQ-5 62, Ui24 122, TF1 none.
 
+### With a real console and audio
+
+Checked on a Qu-24 (firmware 1.95) through Mixing Station 3.2.4, against its UI and the console:
+
+- **Scale:** values are on the console meter scale that Mixing Station shows, with `dbfsOffset` of headroom above 0. On the Qu-24 (`dbfsOffset` 18), 0 is 18 dB below clip, and the scale tops out at +18: a meter read exactly +18.0 while the console lit Pk. Consoles report `dbfsOffset` 18 (Qu-24, SQ-5) or 0 (X32, TF1, Ui24). On the consoles that report 0, clip at 0 matches how those newer consoles meter, but it was not checked through Mixing Station.
+- **Floors:** silent audio channels read -110 (-109.996), and so do silent RTA bands. DCAs, which carry no audio, read a constant -90. The offline -90 and -100 are not the real floor.
+- **Gain reduction** is 0 or negative: 0 means no reduction, and a closed gate reads its range (-19.9 with a 20 dB range). An idle compressor wobbles within about ±0.05, positive values included. Peaks matched the UI GR meters (compressor 3.5 dB at 2.2:1, gate opening and closing with a voice).
+- **Signal order:** the channel meter and the gate input read the same value; the compressor input reads after the gate, so a closed gate lowers it by its range.
+- **The RTA follows PFL:** with no PFL it measures another source. A 1 kHz sine on PFL peaked in the 1000 Hz band, 8.6 dB above 800 Hz and 1250 Hz, matching the UI.
+- **Frame rate:** frames every 30 ms gave the same peaks as every 100 ms (-12.9 against -13.0 over 10 s), so 100 ms frames do not miss peaks.
+
 ## Parameters
 
 | Path | Meaning |
