@@ -34,10 +34,14 @@ const ROUTING_SEGMENTS = new Set(['routing', 'outRouting', 'fxRouting', 'dirOut'
 const HEADAMP_PARAMETERS = new Set(['+48v', 'gain', 'pad']);
 const PROTECTED_TYPES = new Set(['main', 'dca']);
 
-/** Parametric EQ gain: `...peq.bands.<n>.gain`, and `...peq.selBand.gain`, which moves the selected band. */
+/**
+ * EQ gain: parametric `...peq.bands.<n>.gain` and `...peq.selBand.gain` (which moves the selected
+ * band), and graphic `...geq.levels.<n>`.
+ */
 export function isEqGainPath(path: string): boolean {
   const segments = path.split('.');
-  return segments.at(-1) === 'gain' && segments.includes('peq');
+  if (segments.at(-1) === 'gain' && segments.includes('peq')) return true;
+  return segments.at(-3) === 'geq' && segments.at(-2) === 'levels';
 }
 
 /** Fader and send levels: `...mix.lvl` and `...mix.sends.<n>.lvl`. */

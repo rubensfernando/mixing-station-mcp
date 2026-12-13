@@ -3,7 +3,7 @@ import { type FakeMixingStation, startFakeMixingStation } from './support/fake-m
 import { connectHarness, type Harness, type HarnessOptions } from './support/harness.js';
 import { qu24State } from './support/qu24.js';
 
-const WRITE_TOOLS = ['set_channel_mix', 'set_channel_processing', 'set_parameter'];
+const WRITE_TOOLS = ['set_channel_mix', 'set_channel_processing', 'set_graphic_eq', 'set_parameter'];
 
 /**
  * Qu-24 fixture (see support/qu24.ts). Input 1 (ch.0) is at -5.04 dB and unmuted, Input 4 (ch.3) at
@@ -17,6 +17,8 @@ function state() {
   s.definitions!['mutegrp.0.mute'] = { type: 'boolean' };
   s.definitions!['ch.3.mix.lvl'] = s.definitions!['ch.0.mix.lvl'];
   s.definitions!['ch.1.mix.on'] = s.definitions!['ch.0.mix.on'];
+  // Mix 1's graphic EQ band, as captured from the same app.
+  s.definitions!['ch.31.geq.levels.19'] = { unit: 'dB', tap: false, min: -12, max: 12, delta: 0.050000004, title: 'Gain', type: 'float' };
   s.definitions!['ch.0.dyn.gain'] = { unit: 'dB', tap: false, min: 0, max: 18, delta: 0.1, title: 'Gain', type: 'float' };
   Object.assign(s.values, {
     'ch.0.headamp.+48v': false,
@@ -24,6 +26,7 @@ function state() {
     'ch.0.routing.srcCfg.0': 0,
     'ch.0.cfg.srcSel': 0,
     'ch.0.dyn.mode': 0,
+    'ch.31.geq.levels.19': 0,
     'ch.0.peq.bands.1.gain': 0,
     'ch.0.peq.selBand.gain': 0,
     'ch.0.dyn.ratio': 1, // 1:1, the offline default; an enum ratio's "val" is the ratio itself.
@@ -128,12 +131,19 @@ describe('the level ceiling', () => {
 });
 
 describe('the EQ boost ceiling', () => {
-  it.each(['ch.0.peq.bands.1.gain', 'ch.0.peq.selBand.gain'])('refuses EQ gain above it on "%s", stating the limit', async (path) => {
+  it.each(['ch.0.peq.bands.1.gain', 'ch.0.peq.selBand.gain', 'ch.31.geq.levels.19'])('refuses EQ gain above it on "%s", stating the limit', async (path) => {
     const result = await mcp.call('set_parameter', { path, value: 6.5 });
     expect(result.isError).toBe(true);
     expect(result.text).toBe(`6.5 dB is above the 6 dB ceiling for EQ gain (MIXING_STATION_MAX_EQ_BOOST_DB), so "${path}" was not changed.`);
     expect(fake.writes).toEqual([]);
     expect(mcp.approvalRequests).toEqual([]);
+  });
+
+  it('stops a graphic EQ band from reaching +12 dB in two steps that each need no approval', async () => {
+    expect((await mcp.call('set_parameter', { path: 'ch.31.geq.levels.19', value: 6 })).isError).toBe(false);
+    const second = await mcp.call('set_parameter', { path: 'ch.31.geq.levels.19', value: 12 });
+    expect(second.text).toMatch(/12 dB is above the 6 dB ceiling for EQ gain/);
+    expect(fake.state.values['ch.31.geq.levels.19']).toBe(6);
   });
 
   it('allows a boost up to it, and follows the configured ceiling', async () => {
