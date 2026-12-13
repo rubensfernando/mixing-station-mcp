@@ -45,6 +45,7 @@ The app serves its own endpoint list at `http://<host>:<port>` once REST is enab
 - While subscribed, every change is pushed, including a set to the value the parameter already has. On a connection that is already open, the current values arrive within about 20 ms.
 - Subscriptions belong to the connection and are keyed by the exact pattern. Unsubscribing with a different pattern that matches the same paths (`ch.0...` against `ch.*...`) removes nothing.
 - Two overlapping patterns in the same format deliver each update once, and the second pattern gets no initial value for the paths the first already covers.
+- Across formats the same holds: a path arrives only in the format of the first subscription of the connection that covers it, for its initial value and every update. Subscribing `ch.0.dyn.ratio` in `norm` after `ch.0.dyn.*` in `val` gets nothing in `norm`; subscribing it first gets it in `norm` only (Qu-24, offline).
 - Subscribing to the same path in another format replaces the format, and unsubscribing either format then stops the path entirely. Mixing formats on overlapping patterns once left updates flowing after both were unsubscribed: keep one format per connection at a time.
 
 ## Metering
@@ -118,7 +119,7 @@ Offline mode does not initialize every parameter. On a freshly started offline Q
 
 An enum's `norm` is its **position** in the definition's `enums` list, from 0 to 1: position / (entries - 1). Reading and writing `norm` follows that order on every enum surveyed (Qu-24, X32, TF1, SQ-5, Ui24), including the X32 EQ band types, whose ids are not in list order.
 
-An enum's `val` is the entry's `id`, with one exception found: the compressor ratio `ch.<n>.dyn.ratio`, where the console makes it an enum (Qu-24, X32, SQ-5), answers the ratio itself. On the Qu-24, 4:1 (id 12) reads `4.0`, and `Inf.` reads `1000.0`; writing `val` 12 gives 10:1. The TF1 and Ui24 ratios are plain floats. The server therefore reads and writes every enum through `norm`.
+An enum's `val` is the entry's `id`, with one exception found: the compressor ratio `ch.<n>.dyn.ratio`, where the console makes it an enum (Qu-24, X32, SQ-5), answers the ratio itself. On the Qu-24, 4:1 (id 12) reads `4.0`, and `Inf.` reads `1000.0`; writing `val` 12 gives 10:1. The TF1 and Ui24 ratios are plain floats. A WebSocket subscription in `norm` answers the position as well. The server therefore reads, watches, and writes every enum through `norm`, and reports it by `id` with the entry's name.
 
 Paths are resolved loosely: empty segments are skipped and numeric segments are read as numbers, so `ch.046.mix.on`, `ch.+46.mix.on`, `ch..46.mix.on`, and `ch.46.mix.on.` all answer `ch.46.mix.on`. Segments are case-sensitive (`ch.46.MIX.on` is HTTP 404), and a path with a space is answered by the web UI's HTML page instead of the API.
 
