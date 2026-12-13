@@ -23,6 +23,8 @@ export interface FakeState {
   leafNames?: Record<string, string>;
   /** One metering2 entry per `"<type>:<index>"`, as captured: a bare number or an array. */
   meters?: Record<string, MeterEntry>;
+  /** `/console/mixTargets`, as captured. */
+  mixTargets?: unknown;
 }
 
 export type MeterEntry = number | number[];
@@ -164,6 +166,7 @@ export async function startFakeMixingStation(
     if (state.appState.topState !== 'connected') return send(500, { errorMsg: 'No mixer connected' });
     if (url === '/app/mixers/current') return send(200, state.mixer);
     if (url === '/console/information') return send(200, state.consoleInformation);
+    if (url === '/console/mixTargets') return state.mixTargets ? send(200, state.mixTargets) : notFound();
     if (url === '/console/data/paths') return state.paths ? send(200, state.paths) : notFound();
 
     const subtree = /^\/console\/data\/paths\/(.+)$/.exec(url);
