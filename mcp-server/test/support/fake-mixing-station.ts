@@ -201,9 +201,11 @@ export async function startFakeMixingStation(
       setTimeout(() => socket.close(1001, 'Connection Idle Timeout'), idleTimeoutMs),
     );
   };
+  // Like the real app (3.2.4, Qu-24): a "norm" subscription to an enum answers its position, as REST does.
   const push = (socket: WebSocket, path: string, format: string, value: unknown) => {
     traffic(socket);
-    socket.send(JSON.stringify({ path: `/console/data/get/${path}`, method: 'GET', body: { fade: 0, format, value } }));
+    const answer = format === 'norm' && enumEntries(path) ? toNorm(path, value) : value;
+    socket.send(JSON.stringify({ path: `/console/data/get/${path}`, method: 'GET', body: { fade: 0, format, value: answer } }));
   };
 
   const wss = new WebSocketServer({ server: http });
