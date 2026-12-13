@@ -3,7 +3,7 @@ import { matchesPattern, type MixingStationSocket, type ValueFormat } from './cl
 import type { DefinitionResponse, ParameterDefinition, ParameterValue, PathNode } from './client/types.js';
 import { channelsFromInfo, type ConsoleReader } from './console.js';
 import { MixingStationError } from './errors.js';
-import { enumsOf, readValue } from './values.js';
+import { type EnumEntry, enumsOf, idAt, readValue } from './values.js';
 
 /** One level of the parameter tree. */
 export interface ParameterBranch {
@@ -53,6 +53,9 @@ export interface ParameterChange {
   to: ParameterValue;
   /** How many times the value changed. */
   updates: number;
+  /** Names of an enum's entries at the start and at the end. */
+  fromName?: string;
+  toName?: string;
 }
 
 /** Folds a stream of updates into one change per path, ignoring repeats of the same value. */
@@ -69,6 +72,12 @@ function changesFrom(initial: Map<string, ParameterValue>, updates: { path: stri
     changes.set(path, change);
   }
   return changes;
+}
+
+/** `{ [key]: name }` of the enum entry with this id, or nothing when there is none. */
+function named<K extends string>(key: K, entries: EnumEntry[], id: ParameterValue): Partial<Record<K, string>> {
+  const name = entries.find((entry) => entry.id === id)?.name;
+  return name === undefined ? {} : ({ [key]: name } as Record<K, string>);
 }
 
 /** Orders path segments with numbers in numeric order, so `ch.2` comes before `ch.10`. */
@@ -164,24 +173,48 @@ export class ParameterExplorer {
    * (an enum compressor ratio answers the ratio itself), so enums are read again by position.
    */
   private async nameEnums(readings: ParameterReading[]): Promise<void> {
-    for (let i = 0; i < readings.length; i += ENUM_LOOKUPS_AT_ONCE) {
+    const enums = await this.enumsAt(readings.map((reading) => reading.path));
+    for (const reading of readings) {
+      const entries = enums.get(reading.path);
+      if (!entries) continue;
+      reading.value = await readValue(this.http, reading.path, entries);
+      Object.assign(reading, named('name', entries, reading.value));
+    }
+  }
+
+  /** The enum entries of each path that is an enum. A path without a definition counts as no enum. */
+  private async enumsAt(paths: readonly string[]): Promise<Map<string, EnumEntry[]>> {
+    const enums = new Map<string, EnumEntry[]>();
+    for (let i = 0; i < paths.length; i += ENUM_LOOKUPS_AT_ONCE) {
       await Promise.all(
-        readings.slice(i, i + ENUM_LOOKUPS_AT_ONCE).map(async (reading) => {
+        paths.slice(i, i + ENUM_LOOKUPS_AT_ONCE).map(async (path) => {
           const answer = await this.http
-            .get<DefinitionResponse>(`/console/data/definitions2/${encodePath(reading.path)}`)
+            .get<DefinitionResponse>(`/console/data/definitions2/${encodePath(path)}`)
             .catch((error: unknown) => {
-              // Without a definition the value is reported as read.
               if (error instanceof MixingStationError && error.status === 404) return undefined;
               throw error;
             });
-          const enums = answer?.value && enumsOf(answer.value);
-          if (!enums) return;
-          reading.value = await readValue(this.http, reading.path, enums);
-          const name = enums.find((entry) => entry.id === reading.value)?.name;
-          if (name !== undefined) reading.name = name;
+          const entries = answer?.value && enumsOf(answer.value);
+          if (entries) enums.set(path, entries);
         }),
       );
     }
+    return enums;
+  }
+
+  /** Every parameter in the tree that one of the patterns matches. */
+  private async parametersMatching(patterns: readonly string[]): Promise<string[]> {
+    const split = patterns.map((pattern) => pattern.split('.'));
+    const found: string[] = [];
+    const walk = (node: PathNode, at: string) => {
+      for (const name of node.val ?? []) {
+        const path = join(at, name);
+        if (split.some((pattern) => matchesPattern(pattern, path))) found.push(path);
+      }
+      for (const [segment, child] of Object.entries(node.child ?? {})) walk(child, join(at, segment));
+    };
+    walk(await this.http.get<PathNode>('/console/data/paths'), '');
+    return found;
   }
 
   async browse(path: string): Promise<ParameterBranch> {
@@ -236,9 +269,20 @@ export class ParameterExplorer {
 
   /** Watches for `durationMs` and reports one change per parameter whose value changed. */
   async watch(patterns: readonly string[], format: ValueFormat, durationMs: number) {
-    const { initial, updates } = await this.socket.watch(patterns, { format, durationMs });
+    // Enums are watched by position and reported by id, like read; see nameEnums.
+    const enums = format === 'val' ? await this.enumsAt(await this.parametersMatching(patterns)) : new Map<string, EnumEntry[]>();
+    const watched = await this.socket.watch(patterns, { format, durationMs, normPaths: [...enums.keys()] });
+    const asId = (path: string, value: ParameterValue) => {
+      const entries = enums.get(path);
+      return entries ? idAt(entries, value) : value;
+    };
+    const initial = new Map([...watched.initial].map(([path, value]) => [path, asId(path, value)]));
+    const updates = watched.updates.map(({ path, value }) => ({ path, value: asId(path, value) }));
     if (initial.size === 0) throw nothingMatched(patterns);
-    const changes: ParameterChange[] = await this.labeled(changesFrom(initial, updates));
+    const changes: ParameterChange[] = (await this.labeled(changesFrom(initial, updates))).map((change) => {
+      const entries = enums.get(change.path);
+      return entries ? { ...change, ...named('fromName', entries, change.from), ...named('toName', entries, change.to) } : change;
+    });
     return { watched: initial.size, unmatched: unmatched(patterns, initial.keys()), ...limited('changes', changes) };
   }
 }

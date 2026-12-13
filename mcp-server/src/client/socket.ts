@@ -15,6 +15,11 @@ export interface ReadManyOptions {
 
 export interface WatchOptions {
   format?: ValueFormat;
+  /**
+   * Exact paths to watch in "norm" whatever the format, such as enums. They are subscribed before the
+   * patterns: Mixing Station sends a path only on the first subscription of a connection that covers it.
+   */
+  normPaths?: readonly string[];
   /** How long to record updates after the current values have arrived. */
   durationMs: number;
 }
@@ -37,9 +42,14 @@ export type MeterEntry = number | number[];
 
 const METER_PREFIX = '/console/metering2/';
 
-interface Collector {
-  patterns: string[][];
+/** One subscription: a pattern and the format its values arrive in. */
+interface Subscription {
+  path: string;
   format: ValueFormat;
+}
+
+interface Collector {
+  subscriptions: { pattern: string[]; format: ValueFormat }[];
   onValue: (path: string, value: ParameterValue) => void;
 }
 
@@ -108,7 +118,11 @@ export class MixingStationSocket {
       };
       let timer: NodeJS.Timeout | undefined;
       try {
-        const open = await this.subscribed(list, format, onValue, async (lost) => {
+        const subscriptions: Subscription[] = [
+          ...(options.normPaths ?? []).map((path) => ({ path, format: 'norm' as const })),
+          ...list.map((path) => ({ path, format })),
+        ];
+        const open = await this.subscribed(subscriptions, onValue, async (lost) => {
           await Promise.race([settle.done, lost]);
           initial = new Map(latest);
           if (initial.size === 0) return;
@@ -206,7 +220,8 @@ export class MixingStationSocket {
       settle.poke();
     };
     try {
-      const open = await this.subscribed(patterns, format, onValue, (lost) => Promise.race([settle.done, lost]));
+      const subscriptions = patterns.map((path) => ({ path, format }));
+      const open = await this.subscribed(subscriptions, onValue, (lost) => Promise.race([settle.done, lost]));
       if (!open && values.size === 0) {
         throw new MixingStationError('The connection to Mixing Station was lost while reading values. Try again.');
       }
@@ -222,26 +237,28 @@ export class MixingStationSocket {
    * connection is still open at the end.
    */
   private async subscribed(
-    patterns: readonly string[],
-    format: ValueFormat,
+    subscriptions: readonly Subscription[],
     onValue: Collector['onValue'],
     body: (lost: Promise<void>) => Promise<unknown>,
   ): Promise<boolean> {
     const socket = await this.open();
-    const collector: Collector = { patterns: patterns.map((p) => p.split('.')), format, onValue };
+    const collector: Collector = {
+      subscriptions: subscriptions.map(({ path, format }) => ({ pattern: path.split('.'), format })),
+      onValue,
+    };
     let onClose!: () => void;
     const lost = new Promise<void>((resolve) => (onClose = resolve));
 
     this.collectors.add(collector);
     socket.once('close', onClose);
     try {
-      for (const path of patterns) this.send(socket, '/console/data/subscribe', { path, format });
+      for (const { path, format } of subscriptions) this.send(socket, '/console/data/subscribe', { path, format });
       await body(lost);
     } finally {
       socket.off('close', onClose);
       this.collectors.delete(collector);
       if (socket.readyState === WebSocket.OPEN) {
-        for (const path of patterns) this.send(socket, '/console/data/unsubscribe', { path, format });
+        for (const { path, format } of subscriptions) this.send(socket, '/console/data/unsubscribe', { path, format });
       }
     }
     return socket.readyState === WebSocket.OPEN;
@@ -305,7 +322,7 @@ export class MixingStationSocket {
     const format = body?.format;
     const value = body?.value ?? null;
     for (const collector of this.collectors) {
-      if (collector.format === format && collector.patterns.some((p) => matchesPattern(p, dataPath))) {
+      if (collector.subscriptions.some((s) => s.format === format && matchesPattern(s.pattern, dataPath))) {
         collector.onValue(dataPath, value);
       }
     }

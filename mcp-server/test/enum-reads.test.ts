@@ -74,3 +74,43 @@ describe('read_parameters on an enum', () => {
     expect(fake.state.values['ch.0.dyn.ratio']).toBe(4);
   });
 });
+
+describe('watch_parameters on an enum', () => {
+  const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+  it('reports an enum compressor ratio that changed by id and name, and leaves no subscription behind (Qu-24)', async () => {
+    fake = await startFakeMixingStation(load('qu24-prepared.json'));
+    const mcp = await client();
+    const pending = mcp.call('watch_parameters', { paths: ['ch.0.dyn.*'], seconds: 1 });
+    await sleep(500);
+    fake.setValue('ch.0.dyn.ratio', 2); // 2.0:1, which the app reports as its val.
+    fake.setValue('ch.0.dyn.thr', -25);
+    const result = await pending;
+    expect(result.isError, result.text).toBe(false);
+    expect(result.data!.changes).toEqual([
+      { path: 'ch.0.dyn.ratio', channel: 'Input 1', from: 12, fromName: '4:1', to: 8, toName: '2.0:1', updates: 1 },
+      { path: 'ch.0.dyn.thr', channel: 'Input 1', from: -20, to: -25, updates: 1 },
+    ]);
+    await sleep(50);
+    expect(fake.activeSubscriptions()).toEqual([]);
+  });
+
+  it('leaves a numeric compressor ratio as it is (TF1)', async () => {
+    fake = await startFakeMixingStation(load('tf-offline.json'));
+    const mcp = await client();
+    const pending = mcp.call('watch_parameters', { paths: ['ch.0.dyn.ratio'], seconds: 1 });
+    await sleep(500);
+    fake.setValue('ch.0.dyn.ratio', 2);
+    expect((await pending).data!.changes).toEqual([{ path: 'ch.0.dyn.ratio', channel: 'Input 1', from: 4, to: 2, updates: 1 }]);
+  });
+});
+
+describe('describing enum values', () => {
+  it('tells agents that enums come by id with their name, matching describe_parameter and set_parameter', async () => {
+    fake = await startFakeMixingStation(load('qu24-prepared.json'));
+    const descriptions = await (await client()).toolDescriptions();
+    for (const tool of ['read_parameters', 'watch_parameters']) {
+      expect(descriptions[tool]).toMatch(/enum.*entry id.*name/i);
+    }
+  });
+});
