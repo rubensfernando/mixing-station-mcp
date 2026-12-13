@@ -14,8 +14,14 @@ const SECONDS = z
   .describe('How long to sample, from 1 to 10 seconds. Default 2.');
 
 const LEVELS_NOTE =
-  'Values are in dB as Mixing Station shows them. Peak is the highest sample, average the mean of the sampled ' +
-  'dB values, over frames every 100 ms. Other tools wait until the sample ends.';
+  'Values are in dB on the console meter scale, as Mixing Station shows them. clipDb is where that scale clips ' +
+  '(0 dBFS): +18 on a Qu-24, whose meters read 0 at 18 dB below clip. Peak is the highest sample, average the ' +
+  'mean of the sampled dB values, over frames every 100 ms. On a Qu-24, -110 is silence. Other tools wait until ' +
+  'the sample ends.';
+const DYNAMICS_NOTE =
+  ' Gate and compressor maxReductionDb is the deepest reduction over the sample, as a negative dB value; 0 means ' +
+  'no reduction, and a closed gate reads its range. A gate that opened and closed during the sample still reports ' +
+  'its closed depth. DCAs carry no audio and read -90.';
 
 export function registerMeterTools(server: McpServer, reader: ConsoleReader, meters: Meters): void {
   server.registerTool(
@@ -26,7 +32,7 @@ export function registerMeterTools(server: McpServer, reader: ConsoleReader, met
         'Sample channel meters for a few seconds and summarize them: peak and average level per channel, in ' +
         'channel order. Stereo channels add "left" and "right". Where the console meters them, "gate" and ' +
         '"compressor" give the input peak and the deepest gain reduction (negative dB). Sample every channel, ' +
-        `one type ("type", such as "Input"), or one channel ("index" or "name"). ${LEVELS_NOTE}`,
+        `one type ("type", such as "Input"), or one channel ("index" or "name"). ${LEVELS_NOTE}${DYNAMICS_NOTE}`,
       inputSchema: z.object({
         seconds: SECONDS,
         type: z.string().optional().describe('Only channels of this type, such as "Input". Case-insensitive.'),
