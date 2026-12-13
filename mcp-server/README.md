@@ -1,8 +1,8 @@
 # mixing-station-mcp server
 
-An MCP server that reads a mixing console through [Mixing Station Desktop](https://mixingstation.app). It is unofficial and not affiliated with Mixing Station.
+An MCP server that reads and, when you allow it, changes a mixing console through [Mixing Station Desktop](https://mixingstation.app). It is unofficial and not affiliated with Mixing Station.
 
-This version is **read-only**: it reports what the console is doing and never changes it.
+The server is **read-only by default**. In that mode it reports what the console is doing and never changes it. Write tools exist only when `MIXING_STATION_ENABLE_WRITE=true`; read [Writing safely](#writing-safely) before you enable them.
 
 ## Requirements
 
