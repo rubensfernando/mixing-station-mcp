@@ -3,6 +3,7 @@ import { matchesPattern, type MixingStationSocket, type ValueFormat } from './cl
 import type { DefinitionResponse, ParameterDefinition, ParameterValue, PathNode } from './client/types.js';
 import { channelsFromInfo, type ConsoleReader } from './console.js';
 import { MixingStationError } from './errors.js';
+import { enumsOf, readValue } from './values.js';
 
 /** One level of the parameter tree. */
 export interface ParameterBranch {
@@ -33,7 +34,12 @@ export interface ParameterReading {
   /** Label of the channel a `ch.<index>` path belongs to, such as "Input 1". */
   channel?: string;
   value: ParameterValue;
+  /** Name of an enum's entry, such as "4:1". */
+  name?: string;
 }
+
+/** Definitions fetched at once while looking for enums among read values. */
+const ENUM_LOOKUPS_AT_ONCE = 50;
 
 /** Most values one answer carries, to keep it small enough for an agent's context. */
 export const MAX_VALUES = 500;
@@ -149,7 +155,33 @@ export class ParameterExplorer {
     const readings: ParameterReading[] = await this.labeled(
       new Map([...values].map(([path, value]) => [path, { value }])),
     );
+    if (format === 'val') await this.nameEnums(readings.slice(0, MAX_VALUES));
     return { ...limited('values', readings), unmatched: unmatched(patterns, values.keys()) };
+  }
+
+  /**
+   * Reports enums by entry id and name, like describe_parameter: an enum's "val" is not always its id
+   * (an enum compressor ratio answers the ratio itself), so enums are read again by position.
+   */
+  private async nameEnums(readings: ParameterReading[]): Promise<void> {
+    for (let i = 0; i < readings.length; i += ENUM_LOOKUPS_AT_ONCE) {
+      await Promise.all(
+        readings.slice(i, i + ENUM_LOOKUPS_AT_ONCE).map(async (reading) => {
+          const answer = await this.http
+            .get<DefinitionResponse>(`/console/data/definitions2/${encodePath(reading.path)}`)
+            .catch((error: unknown) => {
+              // Without a definition the value is reported as read.
+              if (error instanceof MixingStationError && error.status === 404) return undefined;
+              throw error;
+            });
+          const enums = answer?.value && enumsOf(answer.value);
+          if (!enums) return;
+          reading.value = await readValue(this.http, reading.path, enums);
+          const name = enums.find((entry) => entry.id === reading.value)?.name;
+          if (name !== undefined) reading.name = name;
+        }),
+      );
+    }
   }
 
   async browse(path: string): Promise<ParameterBranch> {
