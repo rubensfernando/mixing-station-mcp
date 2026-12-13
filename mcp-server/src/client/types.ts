@@ -26,6 +26,18 @@ export interface ChannelType {
   count: number;
   stereo: boolean;
   type: number;
+  /** Kinds of bus this channel type can send to, in send order, with the most the console can have. */
+  signalTargets?: { count: number; channelType: { type: number; stereo: boolean } }[];
+}
+
+/** One entry of `/console/mixTargets`: a bus of the current configuration. */
+export interface MixTarget {
+  id: number;
+  name: string;
+  isChannel?: boolean;
+  /** Data index of the bus channel; negative for a bus that is not a channel, such as some FX sends. */
+  channelIndex?: number;
+  channelType?: { type: number; stereo: boolean };
 }
 
 export interface ConsoleInformation {

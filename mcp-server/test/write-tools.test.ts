@@ -3,7 +3,7 @@ import { type FakeMixingStation, startFakeMixingStation } from './support/fake-m
 import { connectHarness, type Harness, type HarnessOptions } from './support/harness.js';
 import { qu24State } from './support/qu24.js';
 
-const WRITE_TOOLS = ['set_channel_mix', 'set_channel_processing', 'set_graphic_eq', 'set_parameter'];
+const WRITE_TOOLS = ['set_channel_mix', 'set_channel_processing', 'set_channel_send', 'set_graphic_eq', 'set_parameter'];
 
 /**
  * Qu-24 fixture (see support/qu24.ts). Input 1 (ch.0) is at -5.04 dB and unmuted, Input 4 (ch.3) at
