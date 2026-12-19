@@ -39,6 +39,7 @@ describe('read-only tools', () => {
       'get_mix_overview',
       'get_status',
       'list_channels',
+      'list_idcas',
       'read_parameters',
       'sample_meters',
       'sample_rta',
