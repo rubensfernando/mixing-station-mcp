@@ -48,6 +48,18 @@ The app serves its own endpoint list at `http://<host>:<port>` once REST is enab
 - Across formats the same holds: a path arrives only in the format of the first subscription of the connection that covers it, for its initial value and every update. Subscribing `ch.0.dyn.ratio` in `norm` after `ch.0.dyn.*` in `val` gets nothing in `norm`; subscribing it first gets it in `norm` only (Qu-24, offline).
 - Subscribing to the same path in another format replaces the format, and unsubscribing either format then stops the path entirely. Mixing formats on overlapping patterns once left updates flowing after both were unsubscribed: keep one format per connection at a time.
 
+## Sends and buses
+
+`ch.<n>.mix.sends.<i>` holds a channel's sends, but nothing on the send says which bus it feeds. Checked in the Mixing Station UI on the Qu-24, X32, TF1, SQ-5, and Ui24 (3.2.4, offline):
+
+- **The rule:** take the source channel type's `signalTargets` from `/console/information`, in order. For each entry, take the `/console/mixTargets` targets whose `channelType` has the same `type` and `stereo`, in list order. Send *i* feeds the *i*-th target.
+- **Capacity versus configuration:** `signalTargets` counts give the console's capacity, while `mixTargets` lists only the buses of the current configuration. The SQ-5 offline has 8 of 12 Mix and 4 of 12 Group buses, and its target ids skip (0 to 7, then 12). So the target `id` is not the send index, and a send count can be smaller than the `signalTargets` total.
+- **`stereo` matters:** on the Qu-24, Mix and St Mix share `type` 4.
+- **Assignments:** a send with `on` but no `lvl` only assigns the channel to the bus: Qu-24 St Group, SQ-5 Group, and Ui24 Group.
+- **Buses that are not channels:** TF1 and Ui24 FX sends have a negative `channelIndex`. `Gain` and `Trim` targets (`isChannel: false`) are not buses and never match a `signalTargets` entry.
+- **Names:** `mixTargets` names differ from channel labels. The Qu-24 "StMix 5-6" is channel "St Mix 1", and the X32 "Bus 02" is "Bus 2".
+- **-∞:** a send at -∞ reads -90 or -99, below its -90 minimum (#35).
+
 ## Metering
 
 Observed on Mixing Station 3.2.4 in offline mode on the Qu-24, X32, TF1, SQ-5, and Ui24. The public docs describe the request; these are the details they leave out or get wrong.

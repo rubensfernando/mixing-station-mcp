@@ -78,6 +78,7 @@ Add the server to `claude_desktop_config.json`, then restart Claude Desktop:
 | `browse_parameters` | One level of the console's parameter tree: the parameters and branches under a path. Browsing `ch` labels every channel. |
 | `describe_parameter` | Type, unit, range, enum values, or string constraints of one parameter, from its definition. |
 | `read_parameters` | Current values of up to 20 paths in one call. `*` stands for one path segment, so `ch.*.mix.lvl` reads every fader. At most 500 values per answer. |
+| `get_channel_sends` | A channel's sends: the bus each feeds, by name, with its level and whether it is on. |
 | `get_graphic_eq` | An output's graphic EQ: on switch and every band's gain, labeled with its frequency. |
 | `sample_meters` | Samples channel meters for 1 to 10 seconds: peak and average per channel in dB, stereo sides, and gate and compressor gain reduction where the console meters them. All channels, one type, or one channel. Values are on the console meter scale, which clips at `clipDb`. |
 | `sample_rta` | Samples the RTA for 1 to 10 seconds: peak and average per band, labeled with the console's band frequencies. On a Qu-24 it measures the PFL source. |
@@ -91,6 +92,7 @@ With `MIXING_STATION_ENABLE_WRITE=true`, two more:
 | `set_channel_mix` | Level (dB), mute, or pan of one channel, absolute or relative, selected by index or by name. |
 | `set_parameter` | Any parameter by path, checked against its definition. Scene paths (`show.*`) are refused. |
 | `set_channel_processing` | High-pass filter, EQ bands, gate, or compressor of one channel, in the same terms. Bands are numbered from 1; a ratio is a number (`4` for 4:1) or `"inf"`, and must be one the console offers. |
+| `set_channel_send` | One send of a channel, addressed by bus ("Mix 2", "Monitors"): level, absolute or relative, and on or off. |
 | `set_graphic_eq` | Graphic EQ bands of one output by frequency, absolute or relative, and its on switch. A frequency must be one of its bands. |
 
 ### Writing safely

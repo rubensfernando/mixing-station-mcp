@@ -33,6 +33,7 @@ describe('read-only tools', () => {
       'describe_parameter',
       'get_channel',
       'get_channel_processing',
+      'get_channel_sends',
       'get_console_info',
       'get_graphic_eq',
       'get_mix_overview',

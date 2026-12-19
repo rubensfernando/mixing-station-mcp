@@ -144,6 +144,7 @@ const fixture = {
   appState: await get('/app/state'),
   mixer,
   consoleInformation: await get('/console/information'),
+  mixTargets: await get('/console/mixTargets'),
   values,
   paths,
   definitions,

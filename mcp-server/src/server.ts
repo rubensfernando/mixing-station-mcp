@@ -6,6 +6,8 @@ import { ConsoleReader } from './console.js';
 import { ParameterExplorer } from './parameters.js';
 import { registerGraphicEqTools } from './tools/graphic-eq.js';
 import { registerMeterTools } from './tools/meters.js';
+import { registerSendTools } from './tools/sends.js';
+import { ChannelSends } from './sends.js';
 import { GraphicEq } from './graphic-eq.js';
 import { registerParameterTools } from './tools/parameters.js';
 import { Meters } from './meters.js';
@@ -52,6 +54,7 @@ export function createMixingStationServer(config: Config, options: ServerOptions
   if (writer) registerWriteTools(server, reader, writer);
   registerProcessingTools(server, reader, new ChannelProcessing(http, explorer), writer);
   registerGraphicEqTools(server, reader, new GraphicEq(http), writer);
+  registerSendTools(server, reader, new ChannelSends(http, reader), writer);
 
   return { server, close: () => socket.close() };
 }
