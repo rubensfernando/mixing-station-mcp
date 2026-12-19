@@ -63,7 +63,8 @@ export async function applyWithApproval(
     const asked = approval(
       server,
       ctx,
-      needing.map((p) => [p.path, p.value, p.previous]),
+      // The reason names what the change reaches, such as an IDCA's members and their levels.
+      needing.map((p) => [p.path, p.value, p.previous, p.approval]),
       message,
       needing.map((p) => p.approval).join('; '),
     );

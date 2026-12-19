@@ -150,6 +150,25 @@ describe('set_idca_mix', () => {
     expect([0, 1].map((i) => fake.state.values[`ch.${i}.mix.on`])).toEqual([true, true]);
   });
 
+  it('asks again when a member changes while the question is open', async () => {
+    await startWithInputs();
+    const mcp = await writer();
+    await mcp.call('create_idca', { members: ['Input 1', 'Input 2', 'Input 3', 'Input 4'] });
+    mcp.beforeNextAnswer(() => fake.setValue('ch.0.mix.lvl', -21));
+    await mcp.call('set_idca_mix', { idca: 0, levelChangeDb: 8 });
+    expect(mcp.approvalRequests).toHaveLength(2);
+    expect(mcp.approvalRequests[1]).toContain('raises Input 1 from -21 to -13 dB');
+  });
+
+  it('refuses set_parameter on the member list, which would skip resolving the members', async () => {
+    await startWithInputs();
+    const mcp = await writer();
+    await mcp.call('create_idca', { members: ['Input 1'] });
+    expect((await mcp.call('set_parameter', { path: 'idca.0.idca.members', value: '0,46' })).text).toBe(
+      '"idca.0.idca.members" lists an IDCA\'s members; change them with set_idca_members.',
+    );
+  });
+
   it('addresses an IDCA by name, refusing an ambiguous one', async () => {
     await startWithInputs();
     const mcp = await writer();
@@ -172,6 +191,28 @@ describe('set_idca_members', () => {
     expect(result.isError, result.text).toBe(false);
     expect(fake.appRequests.find((r) => r.url === '/app/idcas/0')!.body).toEqual({ members: [{ type: 0, offset: 4 }, { type: 0, offset: 5 }] });
     expect((result.data!.idcas as { members: { label: string }[] }[])[0]!.members.map((m) => m.label)).toEqual(['Input 5', 'Input 6']);
+  });
+});
+
+describe('set_idca_members (muted IDCA)', () => {
+  it('asks before changing the members of a muted IDCA, which could mute the new members', async () => {
+    await startWithInputs();
+    const mcp = await writer();
+    await mcp.call('create_idca', { members: ['Input 1'] });
+    await mcp.call('set_idca_mix', { idca: 0, muted: true });
+    mcp.answerApprovals('decline');
+    const result = await mcp.call('set_idca_members', { idca: 0, members: ['Input 1', 'Input 2'] });
+    expect(result.text).toMatch(/^Not changed: the person did not approve/);
+    expect(mcp.approvalRequests.at(-1)).toBe('Change the members of the muted IDCA "IDCA" (IDCA 1) to Input 1, Input 2? New members may be muted with it.');
+    expect(fake.appRequests.filter((r) => r.url === '/app/idcas/0')).toEqual([]);
+  });
+
+  it('changes the members of an unmuted IDCA without asking', async () => {
+    await startWithInputs();
+    const mcp = await writer();
+    await mcp.call('create_idca', { members: ['Input 1'] });
+    await mcp.call('set_idca_members', { idca: 0, members: ['Input 2'] });
+    expect(mcp.approvalRequests).toEqual([]);
   });
 });
 

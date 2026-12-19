@@ -55,15 +55,37 @@ export function registerIdcaTools(server: McpServer, reader: ConsoleReader, idca
     'set_idca_members',
     {
       title: 'Set IDCA members',
-      description: `${IDCA_NOTE}Replace an IDCA's members.`,
+      description: `${IDCA_NOTE}Replace an IDCA's members. For a muted IDCA, a person must approve it.`,
       inputSchema: z.object({ idca: IDCA, members: MEMBERS }),
-      annotations: CHANGES,
+      annotations: DESTRUCTIVE,
     },
-    (args) =>
-      toolResult(async () => {
-        await idcas.setMembers(await idcas.find(args.idca), args.members);
+    async (args, ctx) => {
+      let idca;
+      let labels;
+      try {
+        idca = await idcas.find(args.idca);
+        labels = await idcas.labels(args.members);
+      } catch (error) {
+        if (error instanceof MixingStationError) return failure(error.message);
+        throw error;
+      }
+      // What a muted IDCA does to channels added to it is not known yet (#8), so a person decides.
+      if (idca.muted) {
+        const asked = approval(
+          server,
+          ctx,
+          ['idca-members', idca.index, idca.members, labels],
+          `Change the members of the muted IDCA "${idca.name}" (IDCA ${idca.number}) to ${labels.join(', ')}? New members may be muted with it.`,
+          `change the members of the muted IDCA "${idca.name}"`,
+        );
+        if (asked) return asked;
+      }
+      const target = idca;
+      return toolResult(async () => {
+        await idcas.setMembers(target, args.members);
         return listed();
-      }),
+      });
+    },
   );
 
   server.registerTool(

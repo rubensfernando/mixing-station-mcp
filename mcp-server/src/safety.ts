@@ -164,6 +164,7 @@ export function checkWritablePath(path: string): void {
     refuse(`"${path}" is not a canonical parameter path. Write it as browse_parameters lists it, such as "ch.0.mix.lvl".`);
   }
   if (path.split('.')[0] === 'show') refuse(`"${path}" loads or selects scenes, which this server does not write.`);
+  if (/^idca\.\d+\.idca\.members$/.test(path)) refuse(`"${path}" lists an IDCA's members; change them with set_idca_members.`);
 }
 
 /** Plans one write, or refuses it with a message that says why and what the limit is. */
