@@ -48,6 +48,22 @@ The app serves its own endpoint list at `http://<host>:<port>` once REST is enab
 - Across formats the same holds: a path arrives only in the format of the first subscription of the connection that covers it, for its initial value and every update. Subscribing `ch.0.dyn.ratio` in `norm` after `ch.0.dyn.*` in `val` gets nothing in `norm`; subscribing it first gets it in `norm` only (Qu-24, offline).
 - Subscribing to the same path in another format replaces the format, and unsubscribing either format then stops the path entirely. Mixing formats on overlapping patterns once left updates flowing after both were unsubscribed: keep one format per connection at a time.
 
+## Connection
+
+The app describes its own endpoints at `GET /openapi.json`. Observed on 3.2.4 in offline mode, and with connections to an address where no console answers:
+
+- **States:** `idle/idle` with nothing open; `connecting/searching` during a search; `connecting/connecting` with the address in `msg` while connecting; `connected/connected` with a mixer open, offline or real. A connection to an address with no console became `connecting/connectionLost` with `msg` "Could not connect: Connect timed out" after 8 s, and stayed there until a disconnect. The OpenAPI does not list the state names.
+- **When the app refuses:**
+  - `POST /app/mixers/offline` and `POST /app/mixers/search` answer HTTP 400 "App state is not idle, please disconnect first" unless idle. A refused search leaves the open mixer connected.
+  - `POST /app/mixers/connect` (`{"consoleId", "ip"}`, no model id) answers HTTP 400 "App state is not idle or searching, please disconnect first" unless idle or searching.
+- **Disconnect:** `POST /app/mixers/disconnect` answers 200 with an empty body, and the state is `idle` right after. Disconnecting and starting another offline model at once worked every time on 3.2.4. In an earlier session, an offline start sent right after a disconnect answered 200 but left the app idle, so check the opened model.
+- **Current mixer:** with nothing open, `GET /app/mixers/current` answers 200 with an empty body.
+- **Model names:** they differ from how people write them: "Qu24" in the series "Qu (old)", next to a newer series "Qu" (Qu-5, Qu-6, Qu-7); "SQ-5" in "SQ", next to "SQ5+" in "SQ+"; "X32/M32".
+- **Console login:** `POST /console/auth/login` with `{"user", "password"}` answers `{"success": false}` on an offline Qu-24, which has no users (`GET /console/auth/info` gives `{"users": []}`). Not yet tried on a console that has a password.
+- **Network interfaces:** `POST /app/network/interfaces/primary` with a name the app does not list answers 200 with the unchanged list: the name is ignored, silently. The app accepts the call with a mixer open, although the OpenAPI says to set it before a search or connection.
+- **Channel selection:** `GET /app/ui/selectedChannel/{index or name}` answers `{"genericName", "name", "index"}`. An index past the channels answers HTTP 400 "Index out of bounds"; an unknown name, HTTP 400 "Channel not found".
+- **Saving settings:** `POST /app/save` answers 200 with an empty body.
+
 ## Sends and buses
 
 `ch.<n>.mix.sends.<i>` holds a channel's sends, but nothing on the send says which bus it feeds. Checked in the Mixing Station UI on the Qu-24, X32, TF1, SQ-5, and Ui24 (3.2.4, offline):

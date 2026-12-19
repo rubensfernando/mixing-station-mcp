@@ -25,6 +25,29 @@ export interface FakeState {
   meters?: Record<string, MeterEntry>;
   /** `/console/mixTargets`, as captured. */
   mixTargets?: unknown;
+  /** `/app/mixers/available`, as captured. */
+  available?: { consoles: AvailableSeries[] };
+  /** `/app/network/interfaces`, as captured. */
+  networkInterfaces?: { interfaces: Record<string, unknown>[] };
+  /** Users the console accepts at `/console/auth/login`. The captured offline Qu-24 has none. */
+  consoleUsers?: { user: string; password: string }[];
+}
+
+export interface AvailableSeries {
+  consoleId: number;
+  name: string;
+  manufacturer?: string;
+  canSearch?: boolean;
+  models?: string[];
+  modelEnums: { id: number; name: string }[];
+  [key: string]: unknown;
+}
+
+/** A request to the app's own endpoints (`/app/...`, `/console/auth/...`). */
+export interface FakeAppRequest {
+  method: string;
+  url: string;
+  body?: unknown;
 }
 
 export type MeterEntry = number | number[];
@@ -74,6 +97,8 @@ export interface FakeMixingStation {
   meteringRequests: { id: number; params: number }[];
   /** Drops every WebSocket connection, as when the app closes or the network fails. */
   dropConnections(): void;
+  /** Every request to the app's own endpoints, in order. */
+  appRequests: FakeAppRequest[];
 }
 
 function matches(pattern: string, path: string): boolean {
@@ -101,12 +126,24 @@ export interface FakeOptions {
    * with 1001 "Connection Idle Timeout". The real app waits 30 s.
    */
   idleTimeoutMs?: number;
+  /** How long a connection to an unreachable address takes to fail. The real app took 8 s. */
+  connectTimeoutMs?: number;
+  /**
+   * Addresses where a console answers, with the current mixer it reports once connected. The steps
+   * between `connecting` and `connected` have not been captured; the fake goes straight there.
+   */
+  reachable?: Record<string, Record<string, unknown>>;
+  /**
+   * Answers an offline start with HTTP 200 but stays idle. Seen on 3.2.4 when a start followed a
+   * disconnect closely (#23, #7); not reproduced on demand since.
+   */
+  ignoresOfflineStart?: boolean;
 }
 
 /** A stand-in for Mixing Station Desktop's REST and WebSocket API, serving the given state. */
 export async function startFakeMixingStation(
   initial: FakeState,
-  { idleTimeoutMs = 30_000 }: FakeOptions = {},
+  { idleTimeoutMs = 30_000, connectTimeoutMs = 8_000, reachable = {}, ignoresOfflineStart = false }: FakeOptions = {},
 ): Promise<FakeMixingStation> {
   const state: FakeState = structuredClone(initial);
   // Like the real app (3.2.4): subscriptions are kept per connection and keyed by the exact pattern;
@@ -132,13 +169,98 @@ export async function startFakeMixingStation(
   let applies: FakeMixingStation['applies'] = (_path, value) => value;
   let pushValue: (path: string, value: number | boolean | string) => void = () => {};
 
+  const appRequests: FakeAppRequest[] = [];
+  let connecting: NodeJS.Timeout | undefined;
+  const busy = { errorMsg: 'App state is not idle, please disconnect first' };
+  const setAppState = (topState: string, appStateName: string, msg = '') => {
+    state.appState = { msg, progress: 0, state: appStateName, topState };
+  };
+
+  /**
+   * The app's own endpoints, as Mixing Station 3.2.4 answers them (#7). `undefined` body: HTTP 200 with
+   * an empty body. Returns null for a URL that is not one of them.
+   */
+  const appEndpoint = (method: string, url: string, body: Record<string, unknown>): [number, unknown] | null => {
+    if (method === 'GET' && url === '/app/mixers/available') return [200, state.available];
+    // With no mixer open, the current mixer is an empty answer, not an error.
+    if (method === 'GET' && url === '/app/mixers/current') return [200, state.appState.topState === 'connected' ? state.mixer : undefined];
+    if (method === 'GET' && url === '/app/mixers/searchResults') return [200, { results: [] }];
+    if (method === 'GET' && url === '/app/network/interfaces') return [200, state.networkInterfaces];
+    // An interface name the app does not know is ignored, with the list as the answer.
+    if (method === 'POST' && url === '/app/network/interfaces/primary') return [200, state.networkInterfaces];
+    if (method === 'POST' && url === '/app/save') return [200, undefined];
+    if (method === 'POST' && url === '/app/mixers/disconnect') {
+      clearTimeout(connecting);
+      setAppState('idle', 'idle');
+      return [200, undefined];
+    }
+    if (method === 'POST' && url === '/app/mixers/offline') {
+      if (state.appState.topState !== 'idle') return [400, busy];
+      if (ignoresOfflineStart) return [200, undefined];
+      const series = state.available!.consoles.find((c) => c.consoleId === body.consoleId)!;
+      const model = series.modelEnums.find((m) => m.id === body.modelId)!;
+      state.mixer = { ...series, currentModelId: model.id, currentModel: model.name, hs: false };
+      setAppState('connected', 'connected');
+      return [200, undefined];
+    }
+    if (method === 'POST' && url === '/app/mixers/search') {
+      if (state.appState.topState !== 'idle') return [400, busy];
+      setAppState('connecting', 'searching');
+      return [200, undefined];
+    }
+    if (method === 'POST' && url === '/app/mixers/connect') {
+      if (state.appState.topState !== 'idle' && state.appState.state !== 'searching') {
+        return [400, { errorMsg: 'App state is not idle or searching, please disconnect first' }];
+      }
+      const ip = String(body.ip);
+      setAppState('connecting', 'connecting', ip);
+      const mixer = reachable[ip];
+      connecting = setTimeout(
+        () => {
+          if (mixer) {
+            state.mixer = mixer;
+            setAppState('connected', 'connected');
+          } else setAppState('connecting', 'connectionLost', 'Could not connect: Connect timed out');
+        },
+        mixer ? 20 : connectTimeoutMs,
+      );
+      return [200, undefined];
+    }
+    if (method === 'POST' && url === '/console/auth/login') {
+      const users = state.consoleUsers ?? [];
+      return [200, { success: users.some((u) => u.user === body.user && u.password === body.password) }];
+    }
+    const select = /^\/app\/ui\/selectedChannel\/(.+)$/.exec(url);
+    if (method === 'GET' && select) {
+      if (state.appState.topState !== 'connected') return [500, { errorMsg: 'No mixer connected' }];
+      const index = Number(decodeURIComponent(select[1]!));
+      const total = (state.consoleInformation as { totalChannels: number }).totalChannels;
+      if (!Number.isInteger(index)) return [400, { errorMsg: 'Channel not found' }];
+      if (index < 0 || index >= total) return [400, { errorMsg: 'Index out of bounds' }];
+      const named = state.values[`ch.${index}.cfg.name`];
+      return [200, { genericName: `Ch ${index + 1}`, name: named || `Ch ${index + 1}`, index }];
+    }
+    return null;
+  };
+
   const http: Server = createServer((req, res) => {
     const send = (status: number, body: unknown) => {
       res.writeHead(status, { 'content-type': 'application/json' });
-      res.end(JSON.stringify(body));
+      res.end(body === undefined ? '' : JSON.stringify(body));
     };
     const notFound = () => send(404, { errorMsg: 'No data found at path' });
     const url = req.url ?? '';
+    if (url.startsWith('/app/') && url !== '/app/state' || url.startsWith('/console/auth/')) {
+      let raw = '';
+      req.on('data', (chunk) => (raw += chunk));
+      req.on('end', () => {
+        const body = raw ? (JSON.parse(raw) as Record<string, unknown>) : undefined;
+        appRequests.push({ method: req.method ?? 'GET', url, ...(body !== undefined ? { body } : {}) });
+        const answer = appEndpoint(req.method ?? 'GET', url, body ?? {});
+        return answer ? send(answer[0], answer[1]) : notFound();
+      });
+      return;
+    }
     const set = /^\/console\/data\/set\/(.+)\/(val|norm)$/.exec(url);
     if (req.method === 'POST' && set) {
       let raw = '';
@@ -164,7 +286,6 @@ export async function startFakeMixingStation(
     if (req.method !== 'GET') return send(405, { errorMsg: 'Method not allowed' });
     if (url === '/app/state') return send(200, state.appState);
     if (state.appState.topState !== 'connected') return send(500, { errorMsg: 'No mixer connected' });
-    if (url === '/app/mixers/current') return send(200, state.mixer);
     if (url === '/console/information') return send(200, state.consoleInformation);
     if (url === '/console/mixTargets') return state.mixTargets ? send(200, state.mixTargets) : notFound();
     if (url === '/console/data/paths') return state.paths ? send(200, state.paths) : notFound();
@@ -309,6 +430,7 @@ export async function startFakeMixingStation(
       meterFrames = frames;
     },
     meteringRequests,
+    appRequests,
     dropConnections() {
       for (const client of wss.clients) client.terminate();
     },
@@ -328,6 +450,7 @@ export async function startFakeMixingStation(
       [...subscriptions.values()].flatMap((mine) => [...mine].map(([pattern, format]) => `${format}:${pattern}`)),
     setValue,
     close: async () => {
+      clearTimeout(connecting);
       for (const client of wss.clients) client.terminate();
       await new Promise<void>((resolve) => wss.close(() => resolve()));
       await new Promise<void>((resolve) => http.close(() => resolve()));

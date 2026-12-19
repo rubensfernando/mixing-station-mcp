@@ -1,0 +1,1129 @@
+{
+  "_note": "Captured from Mixing Station 3.2.4 (build 797), offline mode. Network interface name and addresses replaced with placeholders.",
+  "available": {
+    "consoles": [
+      {
+        "consoleId": 6,
+        "models": [
+          "Wing",
+          "Wing Rack",
+          "Wing Compact"
+        ],
+        "supportedHardwareModels": [
+          "Wing",
+          "Wing Rack",
+          "Wing Compact"
+        ],
+        "manufacturerId": 0,
+        "name": "Wing",
+        "canSearch": true,
+        "modelEnums": [
+          {
+            "name": "Wing",
+            "id": 0
+          },
+          {
+            "name": "Wing Rack",
+            "id": 2
+          },
+          {
+            "name": "Wing Compact",
+            "id": 1
+          }
+        ],
+        "manufacturer": "Behringer"
+      },
+      {
+        "consoleId": 0,
+        "models": [
+          "X32/M32"
+        ],
+        "supportedHardwareModels": [
+          "X32/M32"
+        ],
+        "manufacturerId": 0,
+        "name": "X32/M32",
+        "canSearch": true,
+        "modelEnums": [
+          {
+            "name": "X32/M32",
+            "id": 0
+          }
+        ],
+        "manufacturer": "Behringer"
+      },
+      {
+        "consoleId": 2,
+        "models": [
+          "XR18",
+          "XR16",
+          "XR12"
+        ],
+        "supportedHardwareModels": [
+          "MR18",
+          "X18",
+          "XR18",
+          "XR16",
+          "XR12"
+        ],
+        "manufacturerId": 0,
+        "name": "X/M AIR",
+        "canSearch": true,
+        "modelEnums": [
+          {
+            "name": "XR18",
+            "id": 3
+          },
+          {
+            "name": "XR16",
+            "id": 4
+          },
+          {
+            "name": "XR12",
+            "id": 5
+          }
+        ],
+        "manufacturer": "Behringer"
+      },
+      {
+        "consoleId": 13,
+        "models": [
+          "HD96-24"
+        ],
+        "supportedHardwareModels": [
+          "HD96-24"
+        ],
+        "manufacturerId": 4,
+        "name": "HD",
+        "canSearch": true,
+        "modelEnums": [
+          {
+            "name": "HD96-24",
+            "id": 0
+          }
+        ],
+        "manufacturer": "Midas"
+      },
+      {
+        "consoleId": 11,
+        "models": [
+          "dLive"
+        ],
+        "supportedHardwareModels": [
+          "dLive"
+        ],
+        "manufacturerId": 1,
+        "name": "dLive",
+        "canSearch": true,
+        "modelEnums": [
+          {
+            "name": "dLive",
+            "id": 0
+          }
+        ],
+        "manufacturer": "Allen&Heath"
+      },
+      {
+        "consoleId": 17,
+        "models": [
+          "iDR64"
+        ],
+        "supportedHardwareModels": [
+          "iDR64",
+          "iDR48",
+          "iDR32",
+          "iDR16",
+          "iDR0",
+          "iDR10"
+        ],
+        "manufacturerId": 1,
+        "name": "iLive",
+        "canSearch": true,
+        "modelEnums": [
+          {
+            "name": "iDR64",
+            "id": 0
+          }
+        ],
+        "manufacturer": "Allen&Heath"
+      },
+      {
+        "consoleId": 10,
+        "models": [
+          "Avantis"
+        ],
+        "supportedHardwareModels": [
+          "Avantis"
+        ],
+        "manufacturerId": 1,
+        "name": "Avantis",
+        "canSearch": true,
+        "modelEnums": [
+          {
+            "name": "Avantis",
+            "id": 0
+          }
+        ],
+        "manufacturer": "Allen&Heath"
+      },
+      {
+        "consoleId": 4,
+        "models": [
+          "GLD"
+        ],
+        "supportedHardwareModels": [
+          "GLD"
+        ],
+        "manufacturerId": 1,
+        "name": "GLD",
+        "canSearch": true,
+        "modelEnums": [
+          {
+            "name": "GLD",
+            "id": 0
+          }
+        ],
+        "manufacturer": "Allen&Heath"
+      },
+      {
+        "consoleId": 28,
+        "models": [
+          "SQ5+",
+          "SQ6+",
+          "SQ7+"
+        ],
+        "supportedHardwareModels": [
+          "SQ5+",
+          "SQ6+",
+          "SQ7+"
+        ],
+        "manufacturerId": 1,
+        "name": "SQ+",
+        "canSearch": true,
+        "modelEnums": [
+          {
+            "name": "SQ5+",
+            "id": 0
+          },
+          {
+            "name": "SQ6+",
+            "id": 1
+          },
+          {
+            "name": "SQ7+",
+            "id": 2
+          }
+        ],
+        "manufacturer": "Allen&Heath"
+      },
+      {
+        "consoleId": 5,
+        "models": [
+          "SQ-5",
+          "SQ-6",
+          "SQ-7",
+          "SQ-Rack"
+        ],
+        "supportedHardwareModels": [
+          "SQ-5",
+          "SQ-6",
+          "SQ-7",
+          "SQ-Rack"
+        ],
+        "manufacturerId": 1,
+        "name": "SQ",
+        "canSearch": true,
+        "modelEnums": [
+          {
+            "name": "SQ-5",
+            "id": 0
+          },
+          {
+            "name": "SQ-6",
+            "id": 1
+          },
+          {
+            "name": "SQ-7",
+            "id": 2
+          },
+          {
+            "name": "SQ-Rack",
+            "id": 3
+          }
+        ],
+        "manufacturer": "Allen&Heath"
+      },
+      {
+        "consoleId": 24,
+        "models": [
+          "Qu-3",
+          "Qu-5",
+          "Qu-6",
+          "Qu-7"
+        ],
+        "supportedHardwareModels": [
+          "Qu-3",
+          "Qu-5",
+          "Qu-6",
+          "Qu-7"
+        ],
+        "manufacturerId": 1,
+        "name": "Qu",
+        "canSearch": true,
+        "modelEnums": [
+          {
+            "name": "Qu-3",
+            "id": 0
+          },
+          {
+            "name": "Qu-5",
+            "id": 1
+          },
+          {
+            "name": "Qu-6",
+            "id": 2
+          },
+          {
+            "name": "Qu-7",
+            "id": 3
+          }
+        ],
+        "manufacturer": "Allen&Heath"
+      },
+      {
+        "consoleId": 1,
+        "models": [
+          "Qu16",
+          "Qu24",
+          "Qu32",
+          "QuPac",
+          "QuSB"
+        ],
+        "supportedHardwareModels": [
+          "Qu16",
+          "Qu24",
+          "Qu32",
+          "QuPac",
+          "QuSB"
+        ],
+        "manufacturerId": 1,
+        "name": "Qu (old)",
+        "canSearch": true,
+        "modelEnums": [
+          {
+            "name": "Qu16",
+            "id": 0
+          },
+          {
+            "name": "Qu24",
+            "id": 1
+          },
+          {
+            "name": "Qu32",
+            "id": 2
+          },
+          {
+            "name": "QuPac",
+            "id": 3
+          },
+          {
+            "name": "QuSB",
+            "id": 4
+          }
+        ],
+        "manufacturer": "Allen&Heath"
+      },
+      {
+        "consoleId": 16,
+        "models": [
+          "CQ-20",
+          "CQ-18",
+          "CQ-12"
+        ],
+        "supportedHardwareModels": [
+          "CQ-20",
+          "CQ-18",
+          "CQ-12"
+        ],
+        "manufacturerId": 1,
+        "name": "CQ",
+        "canSearch": true,
+        "modelEnums": [
+          {
+            "name": "CQ-20",
+            "id": 0
+          },
+          {
+            "name": "CQ-18",
+            "id": 1
+          },
+          {
+            "name": "CQ-12",
+            "id": 2
+          }
+        ],
+        "manufacturer": "Allen&Heath"
+      },
+      {
+        "consoleId": 3,
+        "models": [
+          "Si Performer",
+          "Si Expression",
+          "Si Impact",
+          "Si Impact V2.0",
+          "Si Compact"
+        ],
+        "supportedHardwareModels": [
+          "Si Performer",
+          "Si Expression",
+          "Si Impact",
+          "Si Impact V2.0",
+          "Si Compact"
+        ],
+        "manufacturerId": 2,
+        "name": "Si",
+        "canSearch": true,
+        "modelEnums": [
+          {
+            "name": "Si Performer",
+            "id": 2
+          },
+          {
+            "name": "Si Expression",
+            "id": 1
+          },
+          {
+            "name": "Si Impact",
+            "id": 3
+          },
+          {
+            "name": "Si Impact V2.0",
+            "id": 4
+          },
+          {
+            "name": "Si Compact",
+            "id": 0
+          }
+        ],
+        "manufacturer": "Soundcraft"
+      },
+      {
+        "consoleId": 12,
+        "models": [
+          "Ui12",
+          "Ui16",
+          "Ui24"
+        ],
+        "supportedHardwareModels": [
+          "Ui12",
+          "Ui16",
+          "Ui24"
+        ],
+        "manufacturerId": 2,
+        "name": "Ui",
+        "canSearch": true,
+        "modelEnums": [
+          {
+            "name": "Ui12",
+            "id": 0
+          },
+          {
+            "name": "Ui16",
+            "id": 1
+          },
+          {
+            "name": "Ui24",
+            "id": 2
+          }
+        ],
+        "manufacturer": "Soundcraft"
+      },
+      {
+        "consoleId": 8,
+        "models": [
+          "Vi 1",
+          "Vi 2",
+          "Vi 4",
+          "Vi 6",
+          "Vi 200",
+          "Vi 400",
+          "Vi 600",
+          "Vi 1000",
+          "Vi 2000",
+          "Vi 3000",
+          "Vi 5000",
+          "Vi 7000"
+        ],
+        "supportedHardwareModels": [
+          "Vi 1",
+          "Vi 2",
+          "Vi 4",
+          "Vi 6",
+          "Vi 200",
+          "Vi 400",
+          "Vi 600",
+          "Vi 1000",
+          "Vi 2000",
+          "Vi 3000",
+          "Vi 5000",
+          "Vi 7000"
+        ],
+        "manufacturerId": 2,
+        "name": "Vi",
+        "canSearch": true,
+        "modelEnums": [
+          {
+            "name": "Vi 1",
+            "id": 0
+          },
+          {
+            "name": "Vi 2",
+            "id": 1
+          },
+          {
+            "name": "Vi 4",
+            "id": 2
+          },
+          {
+            "name": "Vi 6",
+            "id": 3
+          },
+          {
+            "name": "Vi 200",
+            "id": 4
+          },
+          {
+            "name": "Vi 400",
+            "id": 5
+          },
+          {
+            "name": "Vi 600",
+            "id": 6
+          },
+          {
+            "name": "Vi 1000",
+            "id": 7
+          },
+          {
+            "name": "Vi 2000",
+            "id": 8
+          },
+          {
+            "name": "Vi 3000",
+            "id": 9
+          },
+          {
+            "name": "Vi 5000",
+            "id": 10
+          },
+          {
+            "name": "Vi 7000",
+            "id": 11
+          }
+        ],
+        "manufacturer": "Soundcraft"
+      },
+      {
+        "consoleId": 9,
+        "models": [
+          "Dl32SE",
+          "Dl32S",
+          "Dl16SE",
+          "Dl16S",
+          "Dl32R",
+          "Dl1608"
+        ],
+        "supportedHardwareModels": [
+          "Dl32SE",
+          "Dl32S",
+          "Dl16SE",
+          "Dl16S",
+          "Dl32R",
+          "Dl1608"
+        ],
+        "manufacturerId": 3,
+        "name": "DL",
+        "canSearch": true,
+        "modelEnums": [
+          {
+            "name": "Dl32SE",
+            "id": 1
+          },
+          {
+            "name": "Dl32S",
+            "id": 0
+          },
+          {
+            "name": "Dl16SE",
+            "id": 4
+          },
+          {
+            "name": "Dl16S",
+            "id": 3
+          },
+          {
+            "name": "Dl32R",
+            "id": 2
+          },
+          {
+            "name": "Dl1608",
+            "id": 5
+          }
+        ],
+        "manufacturer": "Mackie"
+      },
+      {
+        "consoleId": 20,
+        "models": [
+          "DM7",
+          "DM7C"
+        ],
+        "supportedHardwareModels": [
+          "DM7",
+          "DM7C"
+        ],
+        "manufacturerId": 5,
+        "name": "DM7",
+        "canSearch": true,
+        "modelEnums": [
+          {
+            "name": "DM7",
+            "id": 0
+          },
+          {
+            "name": "DM7C",
+            "id": 1
+          }
+        ],
+        "manufacturer": "Yamaha"
+      },
+      {
+        "consoleId": 29,
+        "models": [
+          "DM5",
+          "DM5C"
+        ],
+        "supportedHardwareModels": [
+          "DM5",
+          "DM5C"
+        ],
+        "manufacturerId": 5,
+        "name": "DM5",
+        "canSearch": true,
+        "modelEnums": [
+          {
+            "name": "DM5",
+            "id": 2
+          },
+          {
+            "name": "DM5C",
+            "id": 3
+          }
+        ],
+        "manufacturer": "Yamaha"
+      },
+      {
+        "consoleId": 14,
+        "models": [
+          "DM3",
+          "DM3S"
+        ],
+        "supportedHardwareModels": [
+          "DM3",
+          "DM3S"
+        ],
+        "manufacturerId": 5,
+        "name": "DM3",
+        "canSearch": true,
+        "modelEnums": [
+          {
+            "name": "DM3",
+            "id": 0
+          },
+          {
+            "name": "DM3S",
+            "id": 1
+          }
+        ],
+        "manufacturer": "Yamaha"
+      },
+      {
+        "consoleId": 25,
+        "models": [
+          "CL1",
+          "CL3",
+          "CL5"
+        ],
+        "supportedHardwareModels": [
+          "CL1",
+          "CL3",
+          "CL5"
+        ],
+        "manufacturerId": 5,
+        "name": "CL",
+        "canSearch": false,
+        "modelEnums": [
+          {
+            "name": "CL1",
+            "id": 0
+          },
+          {
+            "name": "CL3",
+            "id": 1
+          },
+          {
+            "name": "CL5",
+            "id": 2
+          }
+        ],
+        "manufacturer": "Yamaha"
+      },
+      {
+        "consoleId": 26,
+        "models": [
+          "QL1",
+          "QL5"
+        ],
+        "supportedHardwareModels": [
+          "QL1",
+          "QL5"
+        ],
+        "manufacturerId": 5,
+        "name": "QL",
+        "canSearch": false,
+        "modelEnums": [
+          {
+            "name": "QL1",
+            "id": 0
+          },
+          {
+            "name": "QL5",
+            "id": 1
+          }
+        ],
+        "manufacturer": "Yamaha"
+      },
+      {
+        "consoleId": 15,
+        "models": [
+          "TF1",
+          "TF3",
+          "TF5",
+          "TF-RACK"
+        ],
+        "supportedHardwareModels": [
+          "TF1",
+          "TF3",
+          "TF5",
+          "TF-RACK"
+        ],
+        "manufacturerId": 5,
+        "name": "TF",
+        "canSearch": true,
+        "modelEnums": [
+          {
+            "name": "TF1",
+            "id": 0
+          },
+          {
+            "name": "TF3",
+            "id": 1
+          },
+          {
+            "name": "TF5",
+            "id": 2
+          },
+          {
+            "name": "TF-RACK",
+            "id": 3
+          }
+        ],
+        "manufacturer": "Yamaha"
+      },
+      {
+        "consoleId": 18,
+        "models": [
+          "StudioLive 16",
+          "StudioLive 24",
+          "StudioLive 32",
+          "StudioLive SE16",
+          "StudioLive SE24",
+          "StudioLive SE32",
+          "StudioLive 16R",
+          "StudioLive 24R",
+          "StudioLive 32R",
+          "StudioLive 64S",
+          "StudioLive 32S",
+          "StudioLive 32SX",
+          "StudioLive 32SC"
+        ],
+        "supportedHardwareModels": [
+          "StudioLive 16",
+          "StudioLive 24",
+          "StudioLive 32",
+          "StudioLive SE16",
+          "StudioLive SE24",
+          "StudioLive SE32",
+          "StudioLive 16R",
+          "StudioLive 24R",
+          "StudioLive 32R",
+          "StudioLive 64S",
+          "StudioLive 32S",
+          "StudioLive 32SX",
+          "StudioLive 32SC"
+        ],
+        "manufacturerId": 6,
+        "name": "StudioLive III",
+        "canSearch": true,
+        "modelEnums": [
+          {
+            "name": "StudioLive 16",
+            "id": 0
+          },
+          {
+            "name": "StudioLive 24",
+            "id": 1
+          },
+          {
+            "name": "StudioLive 32",
+            "id": 2
+          },
+          {
+            "name": "StudioLive SE16",
+            "id": 3
+          },
+          {
+            "name": "StudioLive SE24",
+            "id": 4
+          },
+          {
+            "name": "StudioLive SE32",
+            "id": 5
+          },
+          {
+            "name": "StudioLive 16R",
+            "id": 6
+          },
+          {
+            "name": "StudioLive 24R",
+            "id": 7
+          },
+          {
+            "name": "StudioLive 32R",
+            "id": 8
+          },
+          {
+            "name": "StudioLive 64S",
+            "id": 9
+          },
+          {
+            "name": "StudioLive 32S",
+            "id": 10
+          },
+          {
+            "name": "StudioLive 32SX",
+            "id": 11
+          },
+          {
+            "name": "StudioLive 32SC",
+            "id": 12
+          }
+        ],
+        "manufacturer": "Presonus"
+      },
+      {
+        "consoleId": 19,
+        "models": [
+          "TouchMix 8",
+          "TouchMix 16",
+          "TouchMix 30"
+        ],
+        "supportedHardwareModels": [
+          "TouchMix 8",
+          "TouchMix 16",
+          "TouchMix 30"
+        ],
+        "manufacturerId": 7,
+        "name": "TouchMix",
+        "canSearch": true,
+        "modelEnums": [
+          {
+            "name": "TouchMix 8",
+            "id": 0
+          },
+          {
+            "name": "TouchMix 16",
+            "id": 1
+          },
+          {
+            "name": "TouchMix 30",
+            "id": 2
+          }
+        ],
+        "manufacturer": "QSC"
+      },
+      {
+        "consoleId": 23,
+        "models": [
+          "Sonicview 16",
+          "Sonicview 24"
+        ],
+        "supportedHardwareModels": [
+          "Sonicview 16",
+          "Sonicview 24"
+        ],
+        "manufacturerId": 10,
+        "name": "Sonicview",
+        "canSearch": true,
+        "modelEnums": [
+          {
+            "name": "Sonicview 16",
+            "id": 0
+          },
+          {
+            "name": "Sonicview 24",
+            "id": 1
+          }
+        ],
+        "manufacturer": "TASCAM"
+      },
+      {
+        "consoleId": 31,
+        "models": [
+          "Quantum 112",
+          "Quantum 225",
+          "Quantum 326 / 338",
+          "Quantum 5",
+          "Quantum 7",
+          "Quantum 852"
+        ],
+        "supportedHardwareModels": [
+          "Quantum 112",
+          "Quantum 225",
+          "Quantum 326 / 338",
+          "Quantum 5",
+          "Quantum 7",
+          "Quantum 852"
+        ],
+        "manufacturerId": 8,
+        "name": "Quantum",
+        "canSearch": false,
+        "modelEnums": [
+          {
+            "name": "Quantum 112",
+            "id": 20
+          },
+          {
+            "name": "Quantum 225",
+            "id": 21
+          },
+          {
+            "name": "Quantum 326 / 338",
+            "id": 22
+          },
+          {
+            "name": "Quantum 5",
+            "id": 23
+          },
+          {
+            "name": "Quantum 7",
+            "id": 24
+          },
+          {
+            "name": "Quantum 852",
+            "id": 25
+          }
+        ],
+        "manufacturer": "DiGiCo"
+      },
+      {
+        "consoleId": 21,
+        "models": [
+          "SD5",
+          "SD5CS",
+          "SD7",
+          "SD8",
+          "SD9",
+          "SD10",
+          "SD11",
+          "SD12"
+        ],
+        "supportedHardwareModels": [
+          "SD5",
+          "SD5CS",
+          "SD7",
+          "SD8",
+          "SD9",
+          "SD10",
+          "SD11",
+          "SD12"
+        ],
+        "manufacturerId": 8,
+        "name": "SD",
+        "canSearch": false,
+        "modelEnums": [
+          {
+            "name": "SD5",
+            "id": 0
+          },
+          {
+            "name": "SD5CS",
+            "id": 1
+          },
+          {
+            "name": "SD7",
+            "id": 2
+          },
+          {
+            "name": "SD8",
+            "id": 3
+          },
+          {
+            "name": "SD9",
+            "id": 4
+          },
+          {
+            "name": "SD10",
+            "id": 5
+          },
+          {
+            "name": "SD11",
+            "id": 6
+          },
+          {
+            "name": "SD12",
+            "id": 7
+          }
+        ],
+        "manufacturer": "DiGiCo"
+      },
+      {
+        "consoleId": 22,
+        "models": [
+          "dmix 128"
+        ],
+        "supportedHardwareModels": [
+          "dmix 128"
+        ],
+        "manufacturerId": 9,
+        "name": "dMix",
+        "canSearch": false,
+        "modelEnums": [
+          {
+            "name": "dmix 128",
+            "id": 0
+          }
+        ],
+        "manufacturer": "Violet Audio"
+      },
+      {
+        "consoleId": 27,
+        "models": [
+          "Fairlight Live"
+        ],
+        "supportedHardwareModels": [
+          "Fairlight Live"
+        ],
+        "manufacturerId": 11,
+        "name": "Fairlight Live",
+        "canSearch": false,
+        "modelEnums": [
+          {
+            "name": "Fairlight Live",
+            "id": 0
+          }
+        ],
+        "manufacturer": "Blackmagic"
+      },
+      {
+        "consoleId": 30,
+        "models": [
+          "Axios 24",
+          "Axios 24S",
+          "Axios 32"
+        ],
+        "supportedHardwareModels": [
+          "Axios 24",
+          "Axios 24S",
+          "Axios 32"
+        ],
+        "manufacturerId": 12,
+        "name": "Axios",
+        "canSearch": true,
+        "modelEnums": [
+          {
+            "name": "Axios 24",
+            "id": 0
+          },
+          {
+            "name": "Axios 24S",
+            "id": 1
+          },
+          {
+            "name": "Axios 32",
+            "id": 2
+          }
+        ],
+        "manufacturer": "Duonn"
+      }
+    ]
+  },
+  "networkInterfaces": {
+    "interfaces": [
+      {
+        "displayName": "eth0",
+        "isPrimary": true,
+        "name": "eth0",
+        "ipAddress": "192.168.1.20",
+        "subnetMask": "255.255.255.0",
+        "overridePrimary": false
+      }
+    ]
+  },
+  "offlineQu24Mixer": {
+    "consoleId": 1,
+    "models": [
+      "Qu16",
+      "Qu24",
+      "Qu32",
+      "QuPac",
+      "QuSB"
+    ],
+    "currentModelId": 1,
+    "supportedHardwareModels": [
+      "Qu16",
+      "Qu24",
+      "Qu32",
+      "QuPac",
+      "QuSB"
+    ],
+    "manufacturerId": 1,
+    "name": "Qu (old)",
+    "hs": false,
+    "currentModel": "Qu24",
+    "canSearch": true,
+    "modelEnums": [
+      {
+        "name": "Qu16",
+        "id": 0
+      },
+      {
+        "name": "Qu24",
+        "id": 1
+      },
+      {
+        "name": "Qu32",
+        "id": 2
+      },
+      {
+        "name": "QuPac",
+        "id": 3
+      },
+      {
+        "name": "QuSB",
+        "id": 4
+      }
+    ],
+    "manufacturer": "Allen&Heath"
+  }
+}

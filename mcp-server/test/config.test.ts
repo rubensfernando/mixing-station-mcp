@@ -62,4 +62,19 @@ describe('loadConfig', () => {
   ])('rejects %s="%s"', (name, value, message) => {
     expect(() => loadConfig({ [name]: value })).toThrow(new RegExp(`${name} must be a number ${message.source}`));
   });
+
+  it('reads the console login from the environment, keeping the password as given', () => {
+    expect(loadConfig({ MIXING_STATION_CONSOLE_USER: ' admin ', MIXING_STATION_CONSOLE_PASSWORD: ' s3cret ' }).consoleLogin).toEqual({
+      user: 'admin',
+      password: ' s3cret ',
+    });
+  });
+
+  it('allows a console password without a user', () => {
+    expect(loadConfig({ MIXING_STATION_CONSOLE_PASSWORD: 'pin' }).consoleLogin).toEqual({ user: '', password: 'pin' });
+  });
+
+  it('has no console login when no password is set', () => {
+    expect(loadConfig({ MIXING_STATION_CONSOLE_USER: 'admin' }).consoleLogin).toBeUndefined();
+  });
 });
