@@ -18,13 +18,37 @@ export const SAFETY_NOTE =
   'main output or a DCA) ask the person at the client to approve; they are refused when the person declines or the ' +
   'client cannot ask. The answer gives each previous value: set it again to undo.';
 
-type Context = { mcpReq: { inputResponses?: Record<string, unknown> } };
+export type Context = { mcpReq: { inputResponses?: Record<string, unknown> } };
 
 /**
- * Applies prepared writes, first asking a person through MCP elicitation when any of them needs
- * approval. The approval key is a fingerprint of the planned changes: if anything changed between
- * the question and the answer, the old answer does not match and the person is asked again.
+ * Asks a person through MCP elicitation to approve an action. Returns null once they approved it, or the
+ * tool result to send instead: the question, or a refusal. The key is a fingerprint of `subject`: if
+ * anything in it changed between the question and the answer, the old answer does not match and the
+ * person is asked again.
  */
+export function approval(
+  server: McpServer,
+  ctx: Context,
+  subject: unknown,
+  message: string,
+  reasons: string,
+): CallToolResult | InputRequiredResult | null {
+  const key = `approve-${createHash('sha256').update(JSON.stringify(subject)).digest('hex').slice(0, 16)}`;
+  const answer = acceptedContent(ctx.mcpReq.inputResponses, key, APPROVAL);
+  if (answer?.approve === true) return null;
+  if (ctx.mcpReq.inputResponses?.[key] !== undefined) {
+    return failure(`Not changed: the person did not approve the change (${reasons}).`);
+  }
+  if (!server.server.getClientCapabilities()?.elicitation) {
+    return failure(
+      `Not changed: this change needs a person's approval (${reasons}), and this MCP client cannot ask for it. ` +
+        'Make the change in Mixing Station, or use a client that supports MCP elicitation.',
+    );
+  }
+  return inputRequired({ inputRequests: { [key]: inputRequired.elicit({ message, requestedSchema: APPROVAL }) } });
+}
+
+/** Applies prepared writes, first asking a person when any of them needs approval. */
 export async function applyWithApproval(
   server: McpServer,
   writer: ConsoleWriter,
@@ -33,28 +57,17 @@ export async function applyWithApproval(
 ): Promise<CallToolResult | InputRequiredResult> {
   const needing = plans.filter((p) => p.approval);
   if (needing.length > 0) {
-    const fingerprint = createHash('sha256')
-      .update(JSON.stringify(needing.map((p) => [p.path, p.value, p.previous])))
-      .digest('hex')
-      .slice(0, 16);
-    const key = `approve-${fingerprint}`;
-    const answer = acceptedContent(ctx.mcpReq.inputResponses, key, APPROVAL);
-    if (answer?.approve !== true) {
-      const reasons = needing.map((p) => p.approval).join('; ');
-      if (ctx.mcpReq.inputResponses?.[key] !== undefined) {
-        return failure(`Not changed: the person did not approve the change (${reasons}).`);
-      }
-      if (!server.server.getClientCapabilities()?.elicitation) {
-        return failure(
-          `Not changed: this change needs a person's approval (${reasons}), and this MCP client cannot ask for it. ` +
-            'Make the change in Mixing Station, or use a client that supports MCP elicitation.',
-        );
-      }
-      const message =
-        `Approve this change to the mixing console?\n` +
-        needing.map((p) => `- ${p.channel ? `${p.channel}: ` : ''}${p.approval}`).join('\n');
-      return inputRequired({ inputRequests: { [key]: inputRequired.elicit({ message, requestedSchema: APPROVAL }) } });
-    }
+    const message =
+      `Approve this change to the mixing console?\n` +
+      needing.map((p) => `- ${p.channel ? `${p.channel}: ` : ''}${p.approval}`).join('\n');
+    const asked = approval(
+      server,
+      ctx,
+      needing.map((p) => [p.path, p.value, p.previous]),
+      message,
+      needing.map((p) => p.approval).join('; '),
+    );
+    if (asked) return asked;
   }
   return toolResult(async () => {
     const changes = [];

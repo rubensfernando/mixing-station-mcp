@@ -64,6 +64,7 @@ Add the server to `claude_desktop_config.json`, then restart Claude Desktop:
 | `MIXING_STATION_MAX_STEP_DB` | `6` | Largest level increase applied without a person's approval, in dB (0 to 40). |
 | `MIXING_STATION_BRING_UP_DB` | `-20` | Raising a level up to this, in dB, never needs approval, so a channel can come up from the bottom (-90 to 0). |
 | `MIXING_STATION_FADE_MS` | `200` | Fade for level changes, in milliseconds (0 to 10000). Mixing Station performs it. |
+| `MIXING_STATION_PRESETS_DIR` | `~/.mixing-station-mcp/presets` | Absolute path of the folder for saved scenes and channel presets. |
 | `MIXING_STATION_MAX_EQ_BOOST_DB` | `6` | Ceiling for parametric and graphic EQ band gain, in dB (0 to 20). Higher gains are refused. |
 
 ## Tools
@@ -84,8 +85,11 @@ Add the server to `claude_desktop_config.json`, then restart Claude Desktop:
 | `sample_rta` | Samples the RTA for 1 to 10 seconds: peak and average per band, labeled with the console's band frequencies. On a Qu-24 it measures the PFL source. |
 | `watch_parameters` | Watches parameters for 1 to 45 seconds and reports what changed, from what to what. Other tools wait until it ends. |
 | `get_channel_processing` | High-pass filter, EQ bands, gate, and compressor of one channel, in Hz, dB, ms, and ratios. A section the channel lacks is `null`. |
+| `save_scene` | Saves the whole mix as a Mixing Station scene, to a file under a name, as a snapshot to fall back on. The scene itself is not returned. |
+| `save_channel_preset` | Saves one channel's settings as a Mixing Station channel preset, to a file under a name. |
+| `list_presets` | The saved scenes and channel presets, with the mixer model each was saved on. |
 
-With `MIXING_STATION_ENABLE_WRITE=true`, two more:
+With `MIXING_STATION_ENABLE_WRITE=true`, these too:
 
 | Tool | What it does |
 | --- | --- |
@@ -94,6 +98,8 @@ With `MIXING_STATION_ENABLE_WRITE=true`, two more:
 | `set_channel_processing` | High-pass filter, EQ bands, gate, or compressor of one channel, in the same terms. Bands are numbered from 1; a ratio is a number (`4` for 4:1) or `"inf"`, and must be one the console offers. |
 | `set_channel_send` | One send of a channel, addressed by bus ("Mix 2", "Monitors"): level, absolute or relative, and on or off. |
 | `set_graphic_eq` | Graphic EQ bands of one output by frequency, absolute or relative, and its on switch. A frequency must be one of its bands. |
+| `apply_scene` | Recalls a saved scene saved on the same model. **It bypasses the limits below.** |
+| `apply_channel_preset` | Applies a saved channel preset to a channel of the same type, wholly or only named sections (`EQ`, `Dyn`, `Main`...). **It bypasses the limits below.** |
 
 ### Writing safely
 
@@ -113,6 +119,8 @@ Writes can reach a live PA, so they are off by default, and every write goes thr
 
   The change is refused when the person declines or cancels, and when the client does not support elicitation. If the console changes while the question is open, the person is asked again with the new values.
 - **Undo.** Each answer gives the `previous` value of every parameter it changed; setting it again undoes the change. When the console applied something other than what was asked beyond its own rounding, the change carries `"adjusted": true`: the Qu-24, for example, turns enum values it does not support into 0.
+
+**Scenes and presets bypass these checks.** A recall sets every value exactly as saved, in one step: a scene can bring a fader back above `MIXING_STATION_MAX_LEVEL_DB`, with no fade. So `apply_scene` and `apply_channel_preset` ask the person every time, and the question names the faders the scene would set above the ceiling. They refuse a scene saved on another model and a preset on another channel type, which Mixing Station itself accepts silently.
 
 Not checked: stereo links (changing one side of a linked pair may move the other), and changes made in the Mixing Station UI at the same moment.
 

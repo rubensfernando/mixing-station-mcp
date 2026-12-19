@@ -25,6 +25,28 @@ export interface FakeState {
   meters?: Record<string, MeterEntry>;
   /** `/console/mixTargets`, as captured. */
   mixTargets?: unknown;
+  /** `/app/presets/scopes`, as captured. */
+  scopes?: unknown;
+  /** A scene `/app/presets/scenes/create` answered, as captured; the fake fills in the current faders. */
+  scene?: PresetBody;
+  /** A channel preset `/app/presets/channel/create` answered, as captured. */
+  channelPreset?: PresetBody;
+  /** The `msg` of `/app/presets/lastError`. No captured recall filled it; the shape is the OpenAPI's. */
+  lastRecallError?: string;
+}
+
+/** The parts of a captured scene or channel preset the fake reads and changes. */
+type ChannelData = { main?: { generic?: Record<string, unknown> } };
+type PresetBody = {
+  data: ChannelData & { ch?: { ref: { type: number; offset: number }; data: ChannelData }[] };
+  [key: string]: unknown;
+};
+
+/** A request to the app's own endpoints (`/app/...`). */
+export interface FakeAppRequest {
+  method: string;
+  url: string;
+  body?: unknown;
 }
 
 export type MeterEntry = number | number[];
@@ -74,6 +96,8 @@ export interface FakeMixingStation {
   meteringRequests: { id: number; params: number }[];
   /** Drops every WebSocket connection, as when the app closes or the network fails. */
   dropConnections(): void;
+  /** Every request to the app's preset endpoints, in order. */
+  appRequests: FakeAppRequest[];
 }
 
 function matches(pattern: string, path: string): boolean {
@@ -132,13 +156,88 @@ export async function startFakeMixingStation(
   let applies: FakeMixingStation['applies'] = (_path, value) => value;
   let pushValue: (path: string, value: number | boolean | string) => void = () => {};
 
+  const appRequests: FakeAppRequest[] = [];
+  let recall: { state: string; progress: number } | undefined;
+  let recallDone: NodeJS.Timeout | undefined;
+
+  // Like the app (3.2.4, Qu-24): a channel is its type number plus its offset among the channels with that
+  // type number, in order ("St Mix 1" is type 4, offset 4, after Mix 1-4).
+  const channelTypes = () => (state.consoleInformation as { channelTypes: { type: number; offset: number; count: number }[] }).channelTypes;
+  const indexOf = ({ type, offset }: { type: number; offset: number }) => {
+    let seen = 0;
+    for (const t of channelTypes().filter((c) => c.type === type)) {
+      if (offset < seen + t.count) return t.offset + offset - seen;
+      seen += t.count;
+    }
+    return undefined;
+  };
+  const fader = (index: number) => state.values[`ch.${index}.mix.lvl`];
+  const withFader = (data: ChannelData, level: unknown): ChannelData => ({ ...data, main: { ...data.main, generic: { ...data.main?.generic, 'mix.lvl': level } } });
+  const recallStarted = () => {
+    clearTimeout(recallDone);
+    recall = { state: 'loading', progress: 48 };
+    recallDone = setTimeout(() => (recall = { state: 'idle', progress: 0 }), 30);
+  };
+
+  /** The preset endpoints, as Mixing Station 3.2.4 answered them on an offline Qu-24 (#6). The fake models faders only. */
+  const presetEndpoint = (method: string, url: string, body: Record<string, unknown> | undefined): [number, unknown] | null => {
+    if (method === 'GET' && url === '/app/presets/scopes') return [200, state.scopes];
+    if (method === 'GET' && url === '/app/presets/state') return [200, recall ?? { progress: 0 }];
+    if (method === 'GET' && url === '/app/presets/lastError') return [200, state.lastRecallError ? { msg: state.lastRecallError } : {}];
+    if (method === 'POST' && url === '/app/presets/scenes/create') {
+      const scene = state.scene!;
+      const ch = scene.data.ch!.map((c) => ({ ...c, data: withFader(c.data, fader(indexOf(c.ref)!)) }));
+      return [200, { ...scene, data: { ...scene.data, ch } }];
+    }
+    if (method === 'POST' && url === '/app/presets/scenes/apply') {
+      const scene = body as PresetBody | undefined;
+      if (!scene?.data) return [500, { errorMsg: 'Server error: Cannot invoke "blob.bs.c.c(String, int)" because "<parameter1>" is null' }];
+      // With no channel scopes the whole scene is recalled; levels are applied as saved, above any ceiling.
+      for (const c of scene.data.ch ?? []) {
+        const level = c.data.main?.generic?.['mix.lvl'];
+        const index = indexOf(c.ref);
+        if (typeof level === 'number' && index !== undefined) state.values[`ch.${index}.mix.lvl`] = level;
+      }
+      recallStarted();
+      return [200, undefined];
+    }
+    if (method === 'POST' && url === '/app/presets/channel/create') {
+      const src = (body as { src: { type: number; offset: number } }).src;
+      const preset = state.channelPreset!;
+      return [200, { ...preset, scope: body!.scope, channel: src, data: withFader(preset.data, fader(indexOf(src)!)) }];
+    }
+    if (method === 'POST' && url === '/app/presets/channel/apply') {
+      const { data, scope, channel } = body as { data: ChannelData; scope: number; channel: { type: number; offset: number } };
+      const index = indexOf(channel);
+      if (index === undefined) return [500, { errorMsg: 'Server error: null' }];
+      // Bit 8 is the "Main" section, which holds the fader.
+      const level = data.main?.generic?.['mix.lvl'];
+      if ((scope & (1 << 8)) !== 0 && typeof level === 'number') state.values[`ch.${index}.mix.lvl`] = level;
+      recallStarted();
+      return [200, undefined];
+    }
+    return null;
+  };
+
   const http: Server = createServer((req, res) => {
     const send = (status: number, body: unknown) => {
       res.writeHead(status, { 'content-type': 'application/json' });
-      res.end(JSON.stringify(body));
+      res.end(body === undefined ? '' : JSON.stringify(body));
     };
     const notFound = () => send(404, { errorMsg: 'No data found at path' });
     const url = req.url ?? '';
+    if (url.startsWith('/app/presets/')) {
+      let raw = '';
+      req.on('data', (chunk) => (raw += chunk));
+      req.on('end', () => {
+        const body = raw ? (JSON.parse(raw) as Record<string, unknown>) : undefined;
+        appRequests.push({ method: req.method ?? 'GET', url, ...(body !== undefined ? { body } : {}) });
+        if (state.appState.topState !== 'connected') return send(500, { errorMsg: 'No mixer connected' });
+        const answer = presetEndpoint(req.method ?? 'GET', url, body);
+        return answer ? send(answer[0], answer[1]) : notFound();
+      });
+      return;
+    }
     const set = /^\/console\/data\/set\/(.+)\/(val|norm)$/.exec(url);
     if (req.method === 'POST' && set) {
       let raw = '';
@@ -309,6 +408,7 @@ export async function startFakeMixingStation(
       meterFrames = frames;
     },
     meteringRequests,
+    appRequests,
     dropConnections() {
       for (const client of wss.clients) client.terminate();
     },
@@ -328,6 +428,7 @@ export async function startFakeMixingStation(
       [...subscriptions.values()].flatMap((mine) => [...mine].map(([pattern, format]) => `${format}:${pattern}`)),
     setValue,
     close: async () => {
+      clearTimeout(recallDone);
       for (const client of wss.clients) client.terminate();
       await new Promise<void>((resolve) => wss.close(() => resolve()));
       await new Promise<void>((resolve) => http.close(() => resolve()));

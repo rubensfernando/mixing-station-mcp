@@ -1,3 +1,5 @@
+import { homedir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { loadConfig } from '../src/config.js';
 
@@ -8,7 +10,16 @@ describe('loadConfig', () => {
       port: 8080,
       timeoutMs: 5000,
       write: { enabled: false, maxLevelDb: 0, maxStepDb: 6, bringUpDb: -20, fadeMs: 200, maxEqBoostDb: 6 },
+      presetsDir: join(homedir(), '.mixing-station-mcp', 'presets'),
     });
+  });
+
+  it('reads the folder for saved scenes and presets from the environment', () => {
+    expect(loadConfig({ MIXING_STATION_PRESETS_DIR: ' /srv/shows ' }).presetsDir).toBe('/srv/shows');
+  });
+
+  it('rejects a relative folder for saved scenes, which would depend on where the server starts', () => {
+    expect(() => loadConfig({ MIXING_STATION_PRESETS_DIR: 'shows' })).toThrow(/MIXING_STATION_PRESETS_DIR must be an absolute path, got "shows"/);
   });
 
   it('reads host, port, and timeout from the environment', () => {

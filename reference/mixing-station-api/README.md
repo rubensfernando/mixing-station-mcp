@@ -48,6 +48,21 @@ The app serves its own endpoint list at `http://<host>:<port>` once REST is enab
 - Across formats the same holds: a path arrives only in the format of the first subscription of the connection that covers it, for its initial value and every update. Subscribing `ch.0.dyn.ratio` in `norm` after `ch.0.dyn.*` in `val` gets nothing in `norm`; subscribing it first gets it in `norm` only (Qu-24, offline).
 - Subscribing to the same path in another format replaces the format, and unsubscribing either format then stops the path entirely. Mixing formats on overlapping patterns once left updates flowing after both were unsubscribed: keep one format per connection at a time.
 
+## Scenes and channel presets
+
+Observed on 3.2.4 with an offline Qu-24:
+
+- **Creating:** `POST /app/presets/scenes/create` (body `{}`) returns `{"data", "globalScope": 0, "channelScopes": []}`, about 160 KB on a Qu-24. `data.consoleMeta` names the model, and `data.ch` holds one entry per channel with its `ref` and settings (the fader is `main.generic["mix.lvl"]`). `POST /app/presets/channel/create` with `{"src": {"type", "offset"}, "scope": -1}` returns `{"data", "scope", "channel"}`, about 3.5 KB.
+- **Channels:** a channel `ref` is its type number (the `type` of `/console/information`, not the position in `channelTypes`) plus its offset among all channels with that type number, in order. On the Qu-24, type 4 holds Mix 1-4 (offsets 0 to 3) and then St Mix 1-3 (offsets 4 to 6).
+- **Applying:**
+  - **Scopes:** `POST /app/presets/scenes/apply` with the scene as created, empty scopes included, recalls everything: fader, EQ, name, and dynamics. `channelScopes` entries (`{"src", "dest", "scope"}`) restrict the recall per channel to the scope bits given. `POST /app/presets/channel/apply` with `{"data", "scope", "channel"}` applies the sections of `scope` to the destination channel.
+  - **Limits:** values are applied as saved. A scene level of +8 dB set the fader to +8.
+- **Scopes:** `GET /app/presets/scopes` lists `channel` and `global` sections with their `bitPos`. On the Qu-24 the channel sections are Headamp (0), Config, Gate, Dyn, EQ, Sends, Routing, Delay, Main (8), Name (9), Insert Routing, and Insert (FX).
+- **Progress:** `GET /app/presets/state` answers `{"progress": 0}` before any recall. During a recall it gives `{"progress": 48, "state": "loading"}` and so on, then `{"progress": 0, "state": "idle"}`, within half a second. For a moment after an apply it can still show the previous `idle`.
+- **Errors:**
+  - **Accepted silently:** a scene marked as another model, a level given as a string, empty `data`, and a channel preset applied to another channel type were all answered with HTTP 200, and `GET /app/presets/lastError` stayed `{}`. None of these cases filled `lastError`; the OpenAPI gives it as `{"msg"}`.
+  - **Refused:** a body without `data` answered HTTP 500 "Server error: Cannot invoke ... is null", and a channel past the end, HTTP 500 "Server error: null".
+
 ## Sends and buses
 
 `ch.<n>.mix.sends.<i>` holds a channel's sends, but nothing on the send says which bus it feeds. Checked in the Mixing Station UI on the Qu-24, X32, TF1, SQ-5, and Ui24 (3.2.4, offline):
