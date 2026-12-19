@@ -84,8 +84,9 @@ Add the server to `claude_desktop_config.json`, then restart Claude Desktop:
 | `sample_rta` | Samples the RTA for 1 to 10 seconds: peak and average per band, labeled with the console's band frequencies. On a Qu-24 it measures the PFL source. |
 | `watch_parameters` | Watches parameters for 1 to 45 seconds and reports what changed, from what to what. Other tools wait until it ends. |
 | `get_channel_processing` | High-pass filter, EQ bands, gate, and compressor of one channel, in Hz, dB, ms, and ratios. A section the channel lacks is `null`. |
+| `list_idcas` | Mixing Station's IDCAs (its own DCA groups) with their index, name, members, level, and mute. |
 
-With `MIXING_STATION_ENABLE_WRITE=true`, two more:
+With `MIXING_STATION_ENABLE_WRITE=true`, these too:
 
 | Tool | What it does |
 | --- | --- |
@@ -94,6 +95,11 @@ With `MIXING_STATION_ENABLE_WRITE=true`, two more:
 | `set_channel_processing` | High-pass filter, EQ bands, gate, or compressor of one channel, in the same terms. Bands are numbered from 1; a ratio is a number (`4` for 4:1) or `"inf"`, and must be one the console offers. |
 | `set_channel_send` | One send of a channel, addressed by bus ("Mix 2", "Monitors"): level, absolute or relative, and on or off. |
 | `set_graphic_eq` | Graphic EQ bands of one output by frequency, absolute or relative, and its on switch. A frequency must be one of its bands. |
+| `create_idca` | Creates an IDCA with the given channels as members, optionally named. |
+| `set_idca_members` | Replaces an IDCA's members. For a muted IDCA, it asks first. |
+| `set_idca_mix` | An IDCA's level, absolute or relative, or its mute, checked against every member (see below). |
+| `delete_idca` | Deletes an IDCA after asking; the IDCAs after it move up one place. |
+| `reorder_idcas` | Puts the IDCAs in a new order. |
 
 ### Writing safely
 
@@ -113,6 +119,8 @@ Writes can reach a live PA, so they are off by default, and every write goes thr
 
   The change is refused when the person declines or cancels, and when the client does not support elicitation. If the console changes while the question is open, the person is asked again with the new values.
 - **Undo.** Each answer gives the `previous` value of every parameter it changed; setting it again undoes the change. When the console applied something other than what was asked beyond its own rounding, the change carries `"adjusted": true`: the Qu-24, for example, turns enum values it does not support into 0.
+
+**IDCAs reach every member.** Moving an IDCA moves each member by the same amount, and muting it mutes them all. So the level ceiling and the step rules apply to each member's resulting level, not to the IDCA's own value. Muting or lowering an IDCA asks for approval, as for a console DCA, and `set_parameter` on `idca.*` follows the same rules.
 
 Not checked: stereo links (changing one side of a linked pair may move the other), and changes made in the Mixing Station UI at the same moment.
 

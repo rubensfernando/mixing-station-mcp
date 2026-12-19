@@ -48,6 +48,29 @@ The app serves its own endpoint list at `http://<host>:<port>` once REST is enab
 - Across formats the same holds: a path arrives only in the format of the first subscription of the connection that covers it, for its initial value and every update. Subscribing `ch.0.dyn.ratio` in `norm` after `ch.0.dyn.*` in `val` gets nothing in `norm`; subscribing it first gets it in `norm` only (Qu-24, offline).
 - Subscribing to the same path in another format replaces the format, and unsubscribing either format then stops the path entirely. Mixing formats on overlapping patterns once left updates flowing after both were unsubscribed: keep one format per connection at a time.
 
+## IDCAs
+
+Observed on 3.2.4 with an offline Qu-24:
+
+- **Endpoints:**
+  - `GET /app/idcas` answers `{"dcas": [{"members": [{"offset", "type"}], "index"}]}`; the OpenAPI does not list it.
+  - Members use the same channel reference as scenes: type number plus offset among channels with that type number.
+  - `POST /app/idcas` with `{"members"}` creates one at the end. `POST /app/idcas/{index}` replaces its members. `POST /app/idcas/{index}/delete` deletes it, and the following IDCAs move up. `POST /app/idcas/rearrange` with `{"newIndices"}` lists the old indices in the new order, and names move with their IDCAs.
+- **Misleading answers:**
+  - **Wrong index:** a create answers an `index` one above the real one (the count, not the index), although the OpenAPI says it is the new `idca.X`.
+  - **Phantom IDCA:** a create with a member the app cannot resolve answers HTTP 400 "Could not resolve channel: null" and still adds an empty IDCA.
+  - **Invalid index:** a change or delete of an index that does not exist answers HTTP 400 "Invalid index".
+- **Tree:** each IDCA appears as `idca.<n>`:
+  - `cfg.name` ("IDCA" by default) and `cfg.color`;
+  - `idca.members`, a string of global channel indices such as "31,35";
+  - `mix.lvl` (-90 to +10 dB), `mix.on`, and `mix.rawOn`;
+  - `mix.sends`, `levelData`, and `info`.
+- **Level:** an IDCA's level is an offset on its members, not a fader of its own.
+  - **Initial value:** it starts at the average of the members' levels.
+  - **Moving it:** setting it moves every member by the same amount. Members stop at their +10 dB maximum and lose their relative position; members can read below -90.
+  - **Moving a member:** this shifts the IDCA's level too.
+- **Mute:** setting `mix.on` false mutes every member (`mix.on` false on each channel). An IDCA whose only member is muted starts muted.
+
 ## Sends and buses
 
 `ch.<n>.mix.sends.<i>` holds a channel's sends, but nothing on the send says which bus it feeds. Checked in the Mixing Station UI on the Qu-24, X32, TF1, SQ-5, and Ui24 (3.2.4, offline):
