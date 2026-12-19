@@ -1,5 +1,6 @@
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { readFileSync } from 'node:fs';
 import { type WebSocket, WebSocketServer } from 'ws';
 
 /** A node of the parameter tree as `/console/data/paths` returns it. */
@@ -28,6 +29,19 @@ export interface FakeState {
 }
 
 export type MeterEntry = number | number[];
+
+/** An IDCA's parameter definitions and tree, captured from an offline Qu-24 (#8). */
+const IDCA = JSON.parse(readFileSync(new URL('../fixtures/idca-qu24.json', import.meta.url), 'utf8')) as {
+  definitions: Record<string, unknown>;
+  node: PathNode;
+};
+
+/** A request to the app's own endpoints (`/app/...`). */
+export interface FakeAppRequest {
+  method: string;
+  url: string;
+  body?: unknown;
+}
 
 /**
  * The path Mixing Station 3.2.4 resolves a request to: it skips empty segments and reads numeric
@@ -74,6 +88,8 @@ export interface FakeMixingStation {
   meteringRequests: { id: number; params: number }[];
   /** Drops every WebSocket connection, as when the app closes or the network fails. */
   dropConnections(): void;
+  /** Every request to the app's IDCA endpoints, in order. */
+  appRequests: FakeAppRequest[];
 }
 
 function matches(pattern: string, path: string): boolean {
@@ -132,13 +148,139 @@ export async function startFakeMixingStation(
   let applies: FakeMixingStation['applies'] = (_path, value) => value;
   let pushValue: (path: string, value: number | boolean | string) => void = () => {};
 
+  const appRequests: FakeAppRequest[] = [];
+
+  // Like the app (3.2.4, Qu-24): a channel is its type number plus its offset among the channels with that
+  // type number, in order ("St Mix 1" is type 4, offset 4, after Mix 1-4).
+  const channelTypes = () => (state.consoleInformation as { channelTypes: { type: number; offset: number; count: number }[] }).channelTypes;
+  const indexOf = ({ type, offset }: { type: number; offset: number }) => {
+    let seen = 0;
+    for (const t of channelTypes().filter((c) => c.type === type)) {
+      if (offset >= 0 && offset < seen + t.count) return t.offset + offset - seen;
+      seen += t.count;
+    }
+    return undefined;
+  };
+  const refOf = (index: number) => {
+    const t = channelTypes().find((c) => index >= c.offset && index < c.offset + c.count)!;
+    const before = channelTypes().filter((c) => c.type === t.type && c.offset < t.offset).reduce((n, c) => n + c.count, 0);
+    return { offset: before + index - t.offset, type: t.type };
+  };
+
+  /** IDCAs, the source of their `idca.<n>.*` values and tree. */
+  const idcas: { members: number[]; name: string; level: number; on: boolean }[] = [];
+  const syncIdcas = () => {
+    for (const key of Object.keys(state.values)) if (key.startsWith('idca.')) delete state.values[key];
+    for (const key of Object.keys(state.definitions ?? {})) if (key.startsWith('idca.')) delete state.definitions![key];
+    if (state.paths?.child) delete state.paths.child.idca;
+    if (idcas.length === 0) return;
+    state.definitions ??= {};
+    state.paths!.child!.idca = { name: '', child: Object.fromEntries(idcas.map((_, n) => [String(n), structuredClone(IDCA.node)])) };
+    idcas.forEach((idca, n) => {
+      Object.assign(state.values, {
+        [`idca.${n}.cfg.name`]: idca.name,
+        [`idca.${n}.cfg.color`]: 8,
+        [`idca.${n}.idca.members`]: idca.members.join(','),
+        [`idca.${n}.mix.lvl`]: idca.level,
+        [`idca.${n}.mix.on`]: idca.on,
+        [`idca.${n}.mix.rawOn`]: idca.on,
+      });
+      for (const [leaf, definition] of Object.entries(IDCA.definitions)) state.definitions![`idca.${n}.${leaf}`] = definition;
+    });
+  };
+  // A new IDCA's level is the average of its members, and it is on when its members are (3.2.4, Qu-24).
+  const newIdca = (members: number[]) => {
+    const levels = members.map((i) => Number(state.values[`ch.${i}.mix.lvl`]));
+    return {
+      members,
+      name: 'IDCA',
+      level: levels.length ? levels.reduce((a, b) => a + b, 0) / levels.length : -90,
+      on: members.length > 0 && members.every((i) => state.values[`ch.${i}.mix.on`] === true),
+    };
+  };
+  const listed = () => ({ dcas: idcas.map((idca, index) => ({ members: idca.members.map(refOf), index })) });
+  const membersOf = (body: unknown) => ((body as { members?: { type: number; offset: number }[] })?.members ?? []).map(indexOf);
+
+  /** The IDCA endpoints, as Mixing Station 3.2.4 answered them on an offline Qu-24 (#8). */
+  const idcaEndpoint = (method: string, url: string, body: unknown): [number, unknown] | null => {
+    if (method === 'GET' && url === '/app/idcas') return [200, listed()];
+    if (method === 'POST' && url === '/app/idcas') {
+      const members = membersOf(body);
+      // An unresolvable member is refused, yet an empty IDCA is created anyway.
+      if (members.some((m) => m === undefined)) {
+        idcas.push(newIdca([]));
+        syncIdcas();
+        return [400, { errorMsg: 'Could not resolve channel: null' }];
+      }
+      idcas.push(newIdca(members as number[]));
+      syncIdcas();
+      // The answer's index is the count, one above the new IDCA's index.
+      return [200, { members: (members as number[]).map(refOf), index: idcas.length }];
+    }
+    if (method === 'POST' && url === '/app/idcas/rearrange') {
+      const order = (body as { newIndices: number[] }).newIndices;
+      const before = [...idcas];
+      idcas.splice(0, idcas.length, ...order.map((i) => before[i]!));
+      syncIdcas();
+      return [200, listed()];
+    }
+    const one = /^\/app\/idcas\/(\d+)(\/delete)?$/.exec(url);
+    if (method === 'POST' && one) {
+      const n = Number(one[1]);
+      if (n >= idcas.length) return [400, { errorMsg: 'Invalid index' }];
+      if (one[2]) {
+        idcas.splice(n, 1);
+        syncIdcas();
+        return [200, undefined];
+      }
+      const members = membersOf(body);
+      if (members.some((m) => m === undefined)) return [400, { errorMsg: 'Could not resolve channel: null' }];
+      idcas[n]!.members = members as number[];
+      syncIdcas();
+      return [200, { members: idcas[n]!.members.map(refOf), index: n }];
+    }
+    return null;
+  };
+
+  /**
+   * Like the app (3.2.4, Qu-24): moving an IDCA's level moves every member by the same amount, each
+   * stopping at its maximum; muting it mutes every member.
+   */
+  const idcaWritten = (path: string, value: number | boolean | string) => {
+    const match = /^idca\.(\d+)\.(mix\.lvl|mix\.on|cfg\.name)$/.exec(path);
+    const idca = match && idcas[Number(match[1])];
+    if (!idca) return;
+    if (match[2] === 'mix.lvl') {
+      const delta = Number(value) - idca.level;
+      idca.level = Number(value);
+      for (const i of idca.members) setValueRef(`ch.${i}.mix.lvl`, Math.min(10, Number(state.values[`ch.${i}.mix.lvl`]) + delta));
+    } else if (match[2] === 'mix.on') {
+      idca.on = value === true;
+      for (const i of idca.members) setValueRef(`ch.${i}.mix.on`, value);
+    } else idca.name = String(value);
+    syncIdcas();
+  };
+  let setValueRef: (path: string, value: number | boolean | string) => void = () => {};
+
   const http: Server = createServer((req, res) => {
     const send = (status: number, body: unknown) => {
       res.writeHead(status, { 'content-type': 'application/json' });
-      res.end(JSON.stringify(body));
+      res.end(body === undefined ? '' : JSON.stringify(body));
     };
     const notFound = () => send(404, { errorMsg: 'No data found at path' });
     const url = req.url ?? '';
+    if (url === '/app/idcas' || url.startsWith('/app/idcas/')) {
+      let raw = '';
+      req.on('data', (chunk) => (raw += chunk));
+      req.on('end', () => {
+        const body = raw ? (JSON.parse(raw) as unknown) : undefined;
+        appRequests.push({ method: req.method ?? 'GET', url, ...(body !== undefined ? { body } : {}) });
+        if (state.appState.topState !== 'connected') return send(500, { errorMsg: 'No mixer connected' });
+        const answer = idcaEndpoint(req.method ?? 'GET', url, body);
+        return answer ? send(answer[0], answer[1]) : notFound();
+      });
+      return;
+    }
     const set = /^\/console\/data\/set\/(.+)\/(val|norm)$/.exec(url);
     if (req.method === 'POST' && set) {
       let raw = '';
@@ -156,6 +298,7 @@ export async function startFakeMixingStation(
         const requested = enumNorm ? fromNorm(path, Number(body.value)) : body.value;
         const applied = applies(path, requested);
         pushValue(path, applied);
+        idcaWritten(path, applied);
         // During a fade the real app answers the target value.
         return send(200, { fade: 0, format: set[2], value: enumNorm ? toNorm(path, applied) : applied });
       });
@@ -299,6 +442,7 @@ export async function startFakeMixingStation(
     }
   };
   pushValue = setValue;
+  setValueRef = setValue;
 
   await new Promise<void>((resolve) => http.listen(0, '127.0.0.1', resolve));
   return {
@@ -309,6 +453,7 @@ export async function startFakeMixingStation(
       meterFrames = frames;
     },
     meteringRequests,
+    appRequests,
     dropConnections() {
       for (const client of wss.clients) client.terminate();
     },

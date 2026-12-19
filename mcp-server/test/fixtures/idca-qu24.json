@@ -1,0 +1,141 @@
+{
+ "_note": "Captured from Mixing Station 3.2.4 (build 797) with an offline Qu-24 (#8): the definitions of an IDCA's parameters, by path below idca.<n>, and the tree of one IDCA (its levelData and sends branches left out).",
+ "definitions": {
+  "mix.lvl": {
+   "unit": " dB",
+   "tap": false,
+   "min": -90.0,
+   "max": 10.0,
+   "delta": 0.040000003,
+   "title": "Level",
+   "type": "float"
+  },
+  "mix.on": {
+   "type": "boolean"
+  },
+  "mix.rawOn": {
+   "type": "boolean"
+  },
+  "cfg.name": {
+   "type": "string"
+  },
+  "idca.members": {
+   "type": "string"
+  },
+  "cfg.color": {
+   "enums": [
+    {
+     "name": "Black",
+     "id": 0
+    },
+    {
+     "name": "Red",
+     "id": 1
+    },
+    {
+     "name": "Green",
+     "id": 2
+    },
+    {
+     "name": "Yellow",
+     "id": 3
+    },
+    {
+     "name": "Blue",
+     "id": 4
+    },
+    {
+     "name": "Magenta",
+     "id": 5
+    },
+    {
+     "name": "Cyan",
+     "id": 6
+    },
+    {
+     "name": "White",
+     "id": 7
+    },
+    {
+     "name": "Black Inv",
+     "id": 8
+    },
+    {
+     "name": "Red Inv",
+     "id": 9
+    },
+    {
+     "name": "Green Inv",
+     "id": 10
+    },
+    {
+     "name": "Yellow Inv",
+     "id": 11
+    },
+    {
+     "name": "Blue Inv",
+     "id": 12
+    },
+    {
+     "name": "Magenta Inv",
+     "id": 13
+    },
+    {
+     "name": "Cyan Inv",
+     "id": 14
+    },
+    {
+     "name": "White Inv",
+     "id": 15
+    },
+    {
+     "name": "Gray",
+     "id": 16
+    },
+    {
+     "name": "Orange",
+     "id": 17
+    },
+    {
+     "name": "Purple",
+     "id": 18
+    }
+   ],
+   "title": "Color",
+   "type": "enum"
+  }
+ },
+ "node": {
+  "name": "",
+  "child": {
+   "cfg": {
+    "val": [
+     "name",
+     "color"
+    ],
+    "name": "Config"
+   },
+   "idca": {
+    "val": [
+     "members"
+    ],
+    "name": ""
+   },
+   "mix": {
+    "val": [
+     "lvl",
+     "on",
+     "rawOn"
+    ],
+    "name": "Main"
+   },
+   "info": {
+    "val": [
+     "isStereo",
+     "isActive"
+    ],
+    "name": ""
+   }
+  }
+ }
+}

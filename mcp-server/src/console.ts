@@ -151,6 +151,31 @@ export function resolveChannel<T extends Channel>(channels: readonly T[], select
   );
 }
 
+/**
+ * How Mixing Station's app endpoints identify a channel: its type number, then its offset among all the
+ * channels with that type number, in order. On a Qu-24, St Mix 1 is type 4, offset 4, after Mix 1-4.
+ */
+export interface ChannelRef {
+  type: number;
+  offset: number;
+}
+
+export function channelRef(info: ConsoleInformation, index: number): ChannelRef {
+  const type = info.channelTypes.find((t) => index >= t.offset && index < t.offset + t.count);
+  if (!type) throw new MixingStationError(`There is no channel with index ${index}.`);
+  const before = info.channelTypes.filter((t) => t.type === type.type && t.offset < type.offset).reduce((n, t) => n + t.count, 0);
+  return { type: type.type, offset: before + index - type.offset };
+}
+
+export function channelAt(info: ConsoleInformation, ref: ChannelRef): number | undefined {
+  let seen = 0;
+  for (const t of info.channelTypes.filter((c) => c.type === ref.type)) {
+    if (ref.offset >= 0 && ref.offset < seen + t.count) return t.offset + ref.offset - seen;
+    seen += t.count;
+  }
+  return undefined;
+}
+
 /** Channels of one type, matched by name or short name, case-insensitively. All channels without a type. */
 export function filterByType<T extends { type: string; shortType: string }>(channels: T[], type: string | undefined): T[] {
   if (!type) return channels;

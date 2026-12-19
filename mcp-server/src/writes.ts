@@ -54,7 +54,9 @@ export class ConsoleWriter {
     const [root, index] = path.split('.');
     const channel =
       root === 'ch' ? channelsFromInfo(await this.reader.consoleInfo()).find((c) => String(c.index) === index) : undefined;
-    const plan = planWrite({ path, value, definition, current, channelType: channel?.type }, this.limits);
+    const idca = /^idca\.(\d+)\.mix\./.exec(path);
+    const members = idca ? await this.idcaMembers(Number(idca[1])) : undefined;
+    const plan = planWrite({ path, value, definition, current, channelType: channel?.type, members }, this.limits);
     const span = typeof definition.min === 'number' && typeof definition.max === 'number' ? definition.max - definition.min : undefined;
     return {
       ...plan,
@@ -62,6 +64,18 @@ export class ConsoleWriter {
       ...(span !== undefined ? { span } : {}),
       ...(enums ? { enums } : {}),
     };
+  }
+
+  /** An IDCA's members with their fader levels; `idca.<n>.idca.members` lists their data indices. */
+  private async idcaMembers(n: number): Promise<{ label: string; levelDb: number }[]> {
+    const listed = String(await readValue(this.http, `idca.${n}.idca.members`));
+    const channels = channelsFromInfo(await this.reader.consoleInfo());
+    const members = [];
+    for (const index of listed.split(',').filter((i) => i.trim() !== '')) {
+      const label = channels.find((c) => String(c.index) === index.trim())?.label ?? `channel ${index}`;
+      members.push({ label, levelDb: Number(await this.current(`ch.${index.trim()}.mix.lvl`)) });
+    }
+    return members;
   }
 
   async apply(plan: PreparedWrite): Promise<AppliedWrite> {
