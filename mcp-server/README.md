@@ -64,6 +64,8 @@ Add the server to `claude_desktop_config.json`, then restart Claude Desktop:
 | `MIXING_STATION_MAX_STEP_DB` | `6` | Largest level increase applied without a person's approval, in dB (0 to 40). |
 | `MIXING_STATION_BRING_UP_DB` | `-20` | Raising a level up to this, in dB, never needs approval, so a channel can come up from the bottom (-90 to 0). |
 | `MIXING_STATION_FADE_MS` | `200` | Fade for level changes, in milliseconds (0 to 10000). Mixing Station performs it. |
+| `MIXING_STATION_CONSOLE_USER` | unset | User for `login_console`, on a console that has users. |
+| `MIXING_STATION_CONSOLE_PASSWORD` | unset | Password for `login_console`, kept exactly as given. Set it only where the server starts: tools never take or show it. |
 | `MIXING_STATION_MAX_EQ_BOOST_DB` | `6` | Ceiling for parametric and graphic EQ band gain, in dB (0 to 20). Higher gains are refused. |
 
 ## Tools
@@ -84,8 +86,11 @@ Add the server to `claude_desktop_config.json`, then restart Claude Desktop:
 | `sample_rta` | Samples the RTA for 1 to 10 seconds: peak and average per band, labeled with the console's band frequencies. On a Qu-24 it measures the PFL source. |
 | `watch_parameters` | Watches parameters for 1 to 45 seconds and reports what changed, from what to what. Other tools wait until it ends. |
 | `get_channel_processing` | High-pass filter, EQ bands, gate, and compressor of one channel, in Hz, dB, ms, and ratios. A section the channel lacks is `null`. |
+| `list_mixer_models` | The mixer series and models Mixing Station supports, for offline mode, connecting, and searching. |
+| `list_network_interfaces` | The computer's network interfaces with their addresses, and which one Mixing Station uses. |
+| `get_mixer_search_results` | The mixers a search has found so far. |
 
-With `MIXING_STATION_ENABLE_WRITE=true`, two more:
+With `MIXING_STATION_ENABLE_WRITE=true`, these too:
 
 | Tool | What it does |
 | --- | --- |
@@ -94,6 +99,14 @@ With `MIXING_STATION_ENABLE_WRITE=true`, two more:
 | `set_channel_processing` | High-pass filter, EQ bands, gate, or compressor of one channel, in the same terms. Bands are numbered from 1; a ratio is a number (`4` for 4:1) or `"inf"`, and must be one the console offers. |
 | `set_channel_send` | One send of a channel, addressed by bus ("Mix 2", "Monitors"): level, absolute or relative, and on or off. |
 | `set_graphic_eq` | Graphic EQ bands of one output by frequency, absolute or relative, and its on switch. A frequency must be one of its bands. |
+| `start_offline` | Opens a mixer model in offline mode, with no console attached. An open offline mixer is closed first. |
+| `connect_mixer` | Connects to a real console by address and model, and follows the connection until it settles. |
+| `disconnect_mixer` | Disconnects the mixer, real or offline, and waits for idle. |
+| `search_mixers` | Starts a network search for mixers of one series. Mixing Station searches only while idle. |
+| `login_console` | Logs in to a console that asks for a password, with `MIXING_STATION_CONSOLE_USER` and `MIXING_STATION_CONSOLE_PASSWORD`. |
+| `select_channel` | Selects a channel in the Mixing Station UI. It changes no console parameter. |
+| `save_app_settings` | Saves Mixing Station's app settings. |
+| `set_primary_network_interface` | Chooses the network interface used to find and reach mixers. Only while idle. |
 
 ### Writing safely
 
@@ -113,6 +126,12 @@ Writes can reach a live PA, so they are off by default, and every write goes thr
 
   The change is refused when the person declines or cancels, and when the client does not support elicitation. If the console changes while the question is open, the person is asked again with the new values.
 - **Undo.** Each answer gives the `previous` value of every parameter it changed; setting it again undoes the change. When the console applied something other than what was asked beyond its own rounding, the change carries `"adjusted": true`: the Qu-24, for example, turns enum values it does not support into 0.
+
+Connection changes have their own checks:
+
+- **Approval.** `start_offline`, `connect_mixer`, and `disconnect_mixer` ask the person at the client every time, and are refused when the person declines or the client cannot ask.
+- **A real console stays connected.** `start_offline` and `connect_mixer` are refused while Mixing Station is connected to a real console. Disconnecting it takes an explicit `disconnect_mixer`, which names the console in its question.
+- **Checked results.** The tools follow the app state until it settles, and `start_offline` checks the model that opened rather than trusting the app's answer.
 
 Not checked: stereo links (changing one side of a linked pair may move the other), and changes made in the Mixing Station UI at the same moment.
 
