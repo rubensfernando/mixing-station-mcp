@@ -1,3 +1,6 @@
+import { homedir } from 'node:os';
+import { isAbsolute, join } from 'node:path';
+
 /** Write switch and limits. The defaults are reasonable starting points, not researched values. */
 export interface WriteConfig {
   /** Write tools are registered only when true. */
@@ -19,6 +22,8 @@ export interface Config {
   port: number;
   timeoutMs: number;
   write: WriteConfig;
+  /** Folder for saved scenes and channel presets. */
+  presetsDir: string;
 }
 
 export const DEFAULT_CONFIG: Config = {
@@ -26,6 +31,7 @@ export const DEFAULT_CONFIG: Config = {
   port: 8080,
   timeoutMs: 5000,
   write: { enabled: false, maxLevelDb: 0, maxStepDb: 6, bringUpDb: -20, fadeMs: 200, maxEqBoostDb: 6 },
+  presetsDir: join(homedir(), '.mixing-station-mcp', 'presets'),
 };
 
 function readInteger(env: NodeJS.ProcessEnv, name: string, fallback: number, min: number, max: number): number {
@@ -56,6 +62,13 @@ function readBoolean(env: NodeJS.ProcessEnv, name: string, fallback: boolean): b
   throw new Error(`${name} must be "true" or "false", got "${env[name]}".`);
 }
 
+function readFolder(env: NodeJS.ProcessEnv, name: string, fallback: string): string {
+  const raw = env[name]?.trim();
+  if (!raw) return fallback;
+  if (!isAbsolute(raw)) throw new Error(`${name} must be an absolute path, got "${raw}".`);
+  return raw;
+}
+
 /** Reads the server configuration from environment variables. Throws on invalid values. */
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   return {
@@ -70,5 +83,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       fadeMs: readNumber(env, 'MIXING_STATION_FADE_MS', DEFAULT_CONFIG.write.fadeMs, 0, 10000),
       maxEqBoostDb: readNumber(env, 'MIXING_STATION_MAX_EQ_BOOST_DB', DEFAULT_CONFIG.write.maxEqBoostDb, 0, 20),
     },
+    presetsDir: readFolder(env, 'MIXING_STATION_PRESETS_DIR', DEFAULT_CONFIG.presetsDir),
   };
 }

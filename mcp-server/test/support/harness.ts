@@ -12,6 +12,8 @@ export interface HarnessOptions {
   /** Overrides of the write settings. Writes stay disabled unless `enabled` is set. */
   write?: Partial<WriteConfig>;
   elicitation?: ElicitationAnswer;
+  /** Folder for saved scenes and presets; tests pass a temporary one. */
+  presetsDir?: string;
 }
 
 export interface ToolCall {
@@ -40,7 +42,7 @@ export interface Harness {
 export async function connectHarness(port: number, options: HarnessOptions = {}): Promise<Harness> {
   const { timeoutMs = 2000, keepAliveMs, write = {}, elicitation = 'unsupported' } = options;
   const { server, close } = createMixingStationServer(
-    { host: '127.0.0.1', port, timeoutMs, write: { ...DEFAULT_CONFIG.write, ...write } },
+    { host: '127.0.0.1', port, timeoutMs, write: { ...DEFAULT_CONFIG.write, ...write }, presetsDir: options.presetsDir ?? DEFAULT_CONFIG.presetsDir },
     { keepAliveMs },
   );
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();

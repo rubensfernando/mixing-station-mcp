@@ -7,6 +7,8 @@ import { ParameterExplorer } from './parameters.js';
 import { registerGraphicEqTools } from './tools/graphic-eq.js';
 import { registerMeterTools } from './tools/meters.js';
 import { registerSendTools } from './tools/sends.js';
+import { registerPresetTools } from './tools/presets.js';
+import { Presets } from './presets.js';
 import { ChannelSends } from './sends.js';
 import { GraphicEq } from './graphic-eq.js';
 import { registerParameterTools } from './tools/parameters.js';
@@ -55,6 +57,7 @@ export function createMixingStationServer(config: Config, options: ServerOptions
   registerProcessingTools(server, reader, new ChannelProcessing(http, explorer), writer);
   registerGraphicEqTools(server, reader, new GraphicEq(http), writer);
   registerSendTools(server, reader, new ChannelSends(http, reader), writer);
+  registerPresetTools(server, reader, new Presets(http, reader, config.presetsDir), writer ? config.write : undefined);
 
   return { server, close: () => socket.close() };
 }
