@@ -7,6 +7,8 @@ import { ParameterExplorer } from './parameters.js';
 import { registerGraphicEqTools } from './tools/graphic-eq.js';
 import { registerMeterTools } from './tools/meters.js';
 import { registerSendTools } from './tools/sends.js';
+import { registerConnectionTools } from './tools/connection.js';
+import { MixerConnection } from './connection.js';
 import { ChannelSends } from './sends.js';
 import { GraphicEq } from './graphic-eq.js';
 import { registerParameterTools } from './tools/parameters.js';
@@ -28,6 +30,8 @@ export interface MixingStationServer {
 export interface ServerOptions {
   /** How often to ping Mixing Station so it does not close the WebSocket as idle. */
   keepAliveMs?: number | undefined;
+  /** How long connection tools follow the app state before reporting where it stands. */
+  settleTimeoutMs?: number | undefined;
 }
 
 export function createMixingStationServer(config: Config, options: ServerOptions = {}): MixingStationServer {
@@ -55,6 +59,12 @@ export function createMixingStationServer(config: Config, options: ServerOptions
   registerProcessingTools(server, reader, new ChannelProcessing(http, explorer), writer);
   registerGraphicEqTools(server, reader, new GraphicEq(http), writer);
   registerSendTools(server, reader, new ChannelSends(http, reader), writer);
+  registerConnectionTools(
+    server,
+    reader,
+    new MixerConnection(http, reader, options.settleTimeoutMs ?? 30_000, config.consoleLogin),
+    config.write.enabled,
+  );
 
   return { server, close: () => socket.close() };
 }

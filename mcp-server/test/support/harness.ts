@@ -1,6 +1,6 @@
 import { Client } from '@modelcontextprotocol/client';
 import { InMemoryTransport } from '@modelcontextprotocol/server';
-import { DEFAULT_CONFIG, type WriteConfig } from '../../src/config.js';
+import { type ConsoleLogin, DEFAULT_CONFIG, type WriteConfig } from '../../src/config.js';
 import { createMixingStationServer } from '../../src/server.js';
 
 /** How the test client answers an approval request. `unsupported`: the client declares no elicitation. */
@@ -12,6 +12,9 @@ export interface HarnessOptions {
   /** Overrides of the write settings. Writes stay disabled unless `enabled` is set. */
   write?: Partial<WriteConfig>;
   elicitation?: ElicitationAnswer;
+  /** How long connection tools wait for the app state to settle. */
+  settleTimeoutMs?: number;
+  consoleLogin?: ConsoleLogin;
 }
 
 export interface ToolCall {
@@ -38,10 +41,10 @@ export interface Harness {
 
 /** Connects an in-memory MCP client to a server that talks to Mixing Station on the given port. */
 export async function connectHarness(port: number, options: HarnessOptions = {}): Promise<Harness> {
-  const { timeoutMs = 2000, keepAliveMs, write = {}, elicitation = 'unsupported' } = options;
+  const { timeoutMs = 2000, keepAliveMs, write = {}, elicitation = 'unsupported', settleTimeoutMs, consoleLogin } = options;
   const { server, close } = createMixingStationServer(
-    { host: '127.0.0.1', port, timeoutMs, write: { ...DEFAULT_CONFIG.write, ...write } },
-    { keepAliveMs },
+    { host: '127.0.0.1', port, timeoutMs, write: { ...DEFAULT_CONFIG.write, ...write }, ...(consoleLogin ? { consoleLogin } : {}) },
+    { keepAliveMs, settleTimeoutMs },
   );
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
   await server.connect(serverTransport);

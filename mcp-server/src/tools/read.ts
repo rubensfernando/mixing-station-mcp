@@ -21,30 +21,13 @@ export function registerReadTools(server: McpServer, reader: ConsoleReader): voi
     },
     () =>
       toolResult(async () => {
-        let state;
         try {
-          state = await reader.appState();
+          await reader.appState();
         } catch (error) {
           if (!(error instanceof MixingStationError)) throw error;
           return { reachable: false, connected: false, message: errorMessage(error) };
         }
-        const connected = state.topState === 'connected';
-        const mixer = connected ? await reader.currentMixer() : null;
-        return {
-          reachable: true,
-          connected,
-          topState: state.topState,
-          state: state.state,
-          ...(state.msg ? { message: state.msg } : {}),
-          ...(typeof state.progress === 'number' ? { progress: state.progress } : {}),
-          mixer: mixer && {
-            manufacturer: mixer.manufacturer ?? null,
-            series: mixer.name ?? null,
-            model: mixer.currentModel ?? null,
-            firmwareVersion: mixer.firmwareVersion ?? null,
-            address: mixer.ipAddress ?? null,
-          },
-        };
+        return { reachable: true, ...(await reader.status()) };
       }),
   );
 

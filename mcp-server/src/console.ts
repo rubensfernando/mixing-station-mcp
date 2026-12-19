@@ -80,8 +80,32 @@ export class ConsoleReader {
     return this.http.get<AppState>('/app/state');
   }
 
-  currentMixer(): Promise<CurrentMixer> {
-    return this.http.get<CurrentMixer>('/app/mixers/current');
+  /** The open mixer; undefined when none is open, since the app then answers with an empty body. */
+  async currentMixer(): Promise<CurrentMixer | undefined> {
+    return (await this.http.get<CurrentMixer | undefined>('/app/mixers/current')) || undefined;
+  }
+
+  /** The app state and the open mixer, as get_status and the connection tools report them. */
+  async status(): Promise<Record<string, unknown>> {
+    const state = await this.appState();
+    const connected = state.topState === 'connected';
+    const mixer = connected ? await this.currentMixer() : undefined;
+    return {
+      connected,
+      topState: state.topState,
+      state: state.state,
+      ...(state.msg ? { message: state.msg } : {}),
+      ...(typeof state.progress === 'number' ? { progress: state.progress } : {}),
+      mixer: mixer
+        ? {
+            manufacturer: mixer.manufacturer ?? null,
+            series: mixer.name ?? null,
+            model: mixer.currentModel ?? null,
+            firmwareVersion: mixer.firmwareVersion ?? null,
+            address: mixer.ipAddress ?? null,
+          }
+        : null,
+    };
   }
 
   /** Fails with an actionable error unless Mixing Station is connected to a mixer (online or offline). */

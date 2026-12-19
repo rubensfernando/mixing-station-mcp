@@ -14,11 +14,19 @@ export interface WriteConfig {
   maxEqBoostDb: number;
 }
 
+/** Credentials for a console that asks for a login. Never a tool argument, never in output or logs. */
+export interface ConsoleLogin {
+  user: string;
+  password: string;
+}
+
 export interface Config {
   host: string;
   port: number;
   timeoutMs: number;
   write: WriteConfig;
+  /** Set only when MIXING_STATION_CONSOLE_PASSWORD is. */
+  consoleLogin?: ConsoleLogin;
 }
 
 export const DEFAULT_CONFIG: Config = {
@@ -58,7 +66,10 @@ function readBoolean(env: NodeJS.ProcessEnv, name: string, fallback: boolean): b
 
 /** Reads the server configuration from environment variables. Throws on invalid values. */
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
+  // The password is kept exactly as given: spaces can be part of it.
+  const password = env.MIXING_STATION_CONSOLE_PASSWORD;
   return {
+    ...(password ? { consoleLogin: { user: env.MIXING_STATION_CONSOLE_USER?.trim() ?? '', password } } : {}),
     host: env.MIXING_STATION_HOST?.trim() || DEFAULT_CONFIG.host,
     port: readInteger(env, 'MIXING_STATION_PORT', DEFAULT_CONFIG.port, 1, 65535),
     timeoutMs: readInteger(env, 'MIXING_STATION_TIMEOUT_MS', DEFAULT_CONFIG.timeoutMs, 100, 60000),
