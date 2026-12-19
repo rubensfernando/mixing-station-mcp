@@ -6,14 +6,24 @@ This is an **unofficial** project. It is not affiliated with, endorsed by, or su
 
 ## What it does
 
-The repository is a Claude Code plugin with a bundled [MCP](https://modelcontextprotocol.io) server. The server talks to Mixing Station Desktop's REST and WebSocket API, so in principle it works with any console Mixing Station supports. The read tools have been verified in Mixing Station's offline mode on the Allen & Heath Qu-24 and SQ-5, the Behringer X32, the Yamaha TF1, and the Soundcraft Ui24. The write tools have been verified on an offline Qu-24.
+The repository is a Claude Code plugin built around an [MCP](https://modelcontextprotocol.io) server. The server talks to Mixing Station Desktop's REST and WebSocket API, so in principle it works with any console Mixing Station supports. The read tools have been verified in Mixing Station's offline mode on the Allen & Heath Qu-24 and SQ-5, the Behringer X32, the Yamaha TF1, and the Soundcraft Ui24. The write tools have been verified on an offline Qu-24.
 
 Today the server can:
 
-- **Read** the console: connection status, channel layout and names, level, mute, and pan of every channel, and any parameter in the console's tree, with its type, range, and unit. It can also watch parameters for a few seconds and report what changed.
-- **Write**, only once you enable writes: level, mute, and pan of a channel, and any parameter by path. Every write goes through the same safety checks (see [Safety model](#safety-model)).
+- **Read** the console: connection status, channels with level, mute, pan, sends, high-pass filter, EQ, gate, and compressor, graphic EQs, IDCAs, meters and the RTA, and any parameter in the console's tree.
+- **Write**, only once you enable writes: the same settings, and any parameter by path. Every write goes through the same safety checks (see [Safety model](#safety-model)).
 
-Planned work lives in the [GitHub Issues labeled `shape`](https://github.com/rubensfernando/mixing-station-mcp/issues?q=label%3Ashape): channel processing (EQ, gate, compressor), meters and RTA, scenes, and the plugin's mixing skills. The plugin does not start the server yet. Until it does, register the server by hand as shown below.
+The plugin adds three skills:
+
+| Skill | What it does |
+| --- | --- |
+| `/mixing-station-mcp:mix-review` | Reviews the mix without changing anything: muted channels with the fader up, unnamed channels in use, channels close to clipping. |
+| `/mixing-station-mcp:soundcheck` | Walks through channels one by one (name, signal, gain, filter, gate, compressor), proposing settings. |
+| `/mixing-station-mcp:feedback-check` | Finds a ringing frequency with the RTA and proposes a narrow EQ cut. |
+
+Skills that can change the console always show the exact changes first and wait for you to confirm them, even when you asked them to "just fix it". With writes off, they only diagnose and propose.
+
+Planned work lives in the [GitHub Issues labeled `shape`](https://github.com/rubensfernando/mixing-station-mcp/issues?q=label%3Ashape).
 
 ## Quick start
 
@@ -21,23 +31,19 @@ You need Node.js 20 or newer and Mixing Station Desktop 3.2 or newer. The API ex
 
 1. In Mixing Station Desktop, open **Global settings**, enable **REST** under **API**, and note the port (default `8080`).
 2. Connect to your console, or start **offline mode** for the model you want to try. Offline mode is the safe place to start.
-3. Build the server:
+3. Install the plugin in Claude Code:
 
-   ```sh
-   cd mcp-server
-   npm install
-   npm run build
+   ```
+   /plugin marketplace add rubensfernando/mixing-station-mcp
+   /plugin install mixing-station-mcp@mixing-station-mcp
    ```
 
-4. Register it with Claude Code:
+   The plugin starts the server from npm with `npx`, so there is nothing to build. From a local clone, add the marketplace with the clone's path instead.
+4. Ask something like "Which channels are muted?", or run `/mixing-station-mcp:mix-review`.
 
-   ```sh
-   claude mcp add mixing-station -- node /absolute/path/to/mcp-server/dist/index.js
-   ```
+The plugin starts **read-only**. To let it change the console, run `/plugin configure mixing-station-mcp`, turn on **Allow changes to the console**, and restart Claude Code. The same place sets the Mixing Station host and port. Read the [Safety model](#safety-model) first.
 
-5. Ask something like "Which channels are muted?" or "Show me the mix overview."
-
-The server starts **read-only**. [`mcp-server/README.md`](mcp-server/README.md) covers Claude Desktop, every environment variable, the full tool list, how to enable writes, and troubleshooting.
+To use the server without the plugin, in Claude Desktop or another MCP client, see [`mcp-server/README.md`](mcp-server/README.md). It also covers every environment variable, the full tool list, and troubleshooting.
 
 > **Network security:** Mixing Station listens on every network interface, and its API has no password by default. Anyone on the same network can read and change your console. Keep it on a trusted network.
 
@@ -59,9 +65,11 @@ These checks lower the risk; they do not remove it. See the [details and their l
 | Folder | Holds |
 | --- | --- |
 | [`mcp-server/`](mcp-server/README.md) | The MCP server. It runs on its own, without the plugin. |
-| [`skills/`](skills/), [`commands/`](commands/) | Plugin skills and slash commands (in progress). |
+| [`.claude-plugin/`](.claude-plugin/), [`.mcp.json`](.mcp.json) | The plugin manifest, its marketplace, and how it starts the server. |
+| [`skills/`](skills/) | The plugin's skills. |
+| [`evals/`](evals/README.md) | Eval cases that check the skills, run with `claude plugin eval`. |
 | [`reference/`](reference/README.md) | What the project has learned about the Mixing Station API, and one map per console model. |
-| [`scripts/`](scripts/README.md) | Developer scripts: fixture capture and smoke tests. |
+| [`scripts/`](scripts/README.md) | Developer scripts: fixture capture, smoke tests, and the plugin version check. |
 | [`docs/`](docs/) | User documentation. |
 
 ## Development
