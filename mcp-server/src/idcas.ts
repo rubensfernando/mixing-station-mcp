@@ -97,12 +97,6 @@ export class Idcas {
     await this.http.post('/app/idcas/rearrange', { newIndices: indices });
   }
 
-  /** The labels of the given channels, resolved as a create or member change would resolve them. */
-  async labels(members: Selector[]): Promise<string[]> {
-    const channels = await this.reader.channels();
-    return members.map((m) => resolveChannel(channels, typeof m === 'number' ? { index: m } : { name: m }).label);
-  }
-
   private async refs(members: Selector[]) {
     const [info, channels] = await Promise.all([this.reader.consoleInfo(), this.reader.channels()]);
     return members.map((m) => channelRef(info, resolveChannel(channels, typeof m === 'number' ? { index: m } : { name: m }).index));

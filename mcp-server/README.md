@@ -96,7 +96,7 @@ With `MIXING_STATION_ENABLE_WRITE=true`, these too:
 | `set_channel_send` | One send of a channel, addressed by bus ("Mix 2", "Monitors"): level, absolute or relative, and on or off. |
 | `set_graphic_eq` | Graphic EQ bands of one output by frequency, absolute or relative, and its on switch. A frequency must be one of its bands. |
 | `create_idca` | Creates an IDCA with the given channels as members, optionally named. |
-| `set_idca_members` | Replaces an IDCA's members. For a muted IDCA, it asks first. |
+| `set_idca_members` | Replaces an IDCA's members. A channel removed from a muted IDCA stays muted. |
 | `set_idca_mix` | An IDCA's level, absolute or relative, or its mute, checked against every member (see below). |
 | `delete_idca` | Deletes an IDCA after asking; the IDCAs after it move up one place. |
 | `reorder_idcas` | Puts the IDCAs in a new order. |

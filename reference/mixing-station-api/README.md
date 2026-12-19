@@ -69,7 +69,12 @@ Observed on 3.2.4 with an offline Qu-24:
   - **Initial value:** it starts at the average of the members' levels.
   - **Moving it:** setting it moves every member by the same amount. Members stop at their +10 dB maximum and lose their relative position; members can read below -90.
   - **Moving a member:** this shifts the IDCA's level too.
-- **Mute:** setting `mix.on` false mutes every member (`mix.on` false on each channel). An IDCA whose only member is muted starts muted.
+- **Mute:**
+  - Setting `mix.on` false mutes every member (`mix.on` false on each channel).
+  - An IDCA's `mix.on` follows its members: it read true as soon as one member was unmuted. An IDCA whose only member is muted starts muted.
+  - Adding a channel to a muted IDCA does not mute the channel, and the IDCA then reads as on.
+  - A channel removed from a muted IDCA, and the members of a muted IDCA that is deleted, stay muted.
+- **Changing members:** the IDCA's level is recomputed as the new members' average.
 
 ## Sends and buses
 

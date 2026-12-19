@@ -188,14 +188,15 @@ export async function startFakeMixingStation(
       for (const [leaf, definition] of Object.entries(IDCA.definitions)) state.definitions![`idca.${n}.${leaf}`] = definition;
     });
   };
-  // A new IDCA's level is the average of its members, and it is on when its members are (3.2.4, Qu-24).
+  // An IDCA's level is the average of its members when they are set, and it is on when any member is on
+  // (3.2.4, Qu-24). Channels that leave a muted IDCA, or outlive it, stay muted.
   const newIdca = (members: number[]) => {
     const levels = members.map((i) => Number(state.values[`ch.${i}.mix.lvl`]));
     return {
       members,
       name: 'IDCA',
       level: levels.length ? levels.reduce((a, b) => a + b, 0) / levels.length : -90,
-      on: members.length > 0 && members.every((i) => state.values[`ch.${i}.mix.on`] === true),
+      on: members.some((i) => state.values[`ch.${i}.mix.on`] === true),
     };
   };
   const listed = () => ({ dcas: idcas.map((idca, index) => ({ members: idca.members.map(refOf), index })) });
@@ -235,7 +236,7 @@ export async function startFakeMixingStation(
       }
       const members = membersOf(body);
       if (members.some((m) => m === undefined)) return [400, { errorMsg: 'Could not resolve channel: null' }];
-      idcas[n]!.members = members as number[];
+      idcas[n] = { ...newIdca(members as number[]), name: idcas[n]!.name };
       syncIdcas();
       return [200, { members: idcas[n]!.members.map(refOf), index: n }];
     }

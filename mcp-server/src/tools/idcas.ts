@@ -55,37 +55,15 @@ export function registerIdcaTools(server: McpServer, reader: ConsoleReader, idca
     'set_idca_members',
     {
       title: 'Set IDCA members',
-      description: `${IDCA_NOTE}Replace an IDCA's members. For a muted IDCA, a person must approve it.`,
+      description: `${IDCA_NOTE}Replace an IDCA's members. Channels it no longer holds keep their mute state, so a channel removed from a muted IDCA stays muted.`,
       inputSchema: z.object({ idca: IDCA, members: MEMBERS }),
-      annotations: DESTRUCTIVE,
+      annotations: CHANGES,
     },
-    async (args, ctx) => {
-      let idca;
-      let labels;
-      try {
-        idca = await idcas.find(args.idca);
-        labels = await idcas.labels(args.members);
-      } catch (error) {
-        if (error instanceof MixingStationError) return failure(error.message);
-        throw error;
-      }
-      // What a muted IDCA does to channels added to it is not known yet (#8), so a person decides.
-      if (idca.muted) {
-        const asked = approval(
-          server,
-          ctx,
-          ['idca-members', idca.index, idca.members, labels],
-          `Change the members of the muted IDCA "${idca.name}" (IDCA ${idca.number}) to ${labels.join(', ')}? New members may be muted with it.`,
-          `change the members of the muted IDCA "${idca.name}"`,
-        );
-        if (asked) return asked;
-      }
-      const target = idca;
-      return toolResult(async () => {
-        await idcas.setMembers(target, args.members);
+    (args) =>
+      toolResult(async () => {
+        await idcas.setMembers(await idcas.find(args.idca), args.members);
         return listed();
-      });
-    },
+      }),
   );
 
   server.registerTool(
@@ -139,8 +117,9 @@ export function registerIdcaTools(server: McpServer, reader: ConsoleReader, idca
       const asked = approval(
         server,
         ctx,
-        ['delete-idca', idca.index, idca.name, idca.members],
-        `Delete the IDCA "${idca.name}" (IDCA ${idca.number}, members: ${members})? The IDCAs after it move up one place.`,
+        ['delete-idca', idca.index, idca.name, idca.members, idca.muted],
+        `Delete the IDCA "${idca.name}" (IDCA ${idca.number}, members: ${members})? The IDCAs after it move up one place.` +
+          (idca.muted ? ' It is muted: its members stay muted.' : ''),
         `delete the IDCA "${idca.name}"`,
       );
       if (asked) return asked;

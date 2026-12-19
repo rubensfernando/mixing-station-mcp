@@ -195,24 +195,16 @@ describe('set_idca_members', () => {
 });
 
 describe('set_idca_members (muted IDCA)', () => {
-  it('asks before changing the members of a muted IDCA, which could mute the new members', async () => {
+  it('adds a channel to a muted IDCA without asking, since the app leaves the new member unmuted', async () => {
     await startWithInputs();
     const mcp = await writer();
     await mcp.call('create_idca', { members: ['Input 1'] });
     await mcp.call('set_idca_mix', { idca: 0, muted: true });
-    mcp.answerApprovals('decline');
+    const asked = mcp.approvalRequests.length;
     const result = await mcp.call('set_idca_members', { idca: 0, members: ['Input 1', 'Input 2'] });
-    expect(result.text).toMatch(/^Not changed: the person did not approve/);
-    expect(mcp.approvalRequests.at(-1)).toBe('Change the members of the muted IDCA "IDCA" (IDCA 1) to Input 1, Input 2? New members may be muted with it.');
-    expect(fake.appRequests.filter((r) => r.url === '/app/idcas/0')).toEqual([]);
-  });
-
-  it('changes the members of an unmuted IDCA without asking', async () => {
-    await startWithInputs();
-    const mcp = await writer();
-    await mcp.call('create_idca', { members: ['Input 1'] });
-    await mcp.call('set_idca_members', { idca: 0, members: ['Input 2'] });
-    expect(mcp.approvalRequests).toEqual([]);
+    expect(result.isError, result.text).toBe(false);
+    expect(mcp.approvalRequests).toHaveLength(asked);
+    expect(fake.state.values['ch.1.mix.on']).toBe(true);
   });
 });
 
@@ -226,6 +218,18 @@ describe('delete_idca', () => {
     expect(result.isError, result.text).toBe(false);
     expect(result.data).toMatchObject({ deleted: 'Drums', idcas: [{ index: 0, number: 1, name: 'Vocals' }] });
     expect(mcp.approvalRequests).toEqual(['Delete the IDCA "Drums" (IDCA 1, members: Input 1)? The IDCAs after it move up one place.']);
+  });
+
+  it('warns that the members of a muted IDCA stay muted after it is deleted', async () => {
+    await startWithInputs();
+    const mcp = await writer();
+    await mcp.call('create_idca', { members: ['Input 1', 'Input 2'], name: 'Band' });
+    await mcp.call('set_idca_mix', { idca: 0, muted: true });
+    await mcp.call('delete_idca', { idca: 0 });
+    expect(mcp.approvalRequests.at(-1)).toBe(
+      'Delete the IDCA "Band" (IDCA 1, members: Input 1, Input 2)? The IDCAs after it move up one place. It is muted: its members stay muted.',
+    );
+    expect([0, 1].map((i) => fake.state.values[`ch.${i}.mix.on`])).toEqual([false, false]);
   });
 
   it('is refused without confirmation', async () => {
