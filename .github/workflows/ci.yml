@@ -13,6 +13,14 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  plugin:
+    name: plugin version matches the server
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - run: node scripts/check-plugin-version.mjs
+
   mcp-server:
     name: mcp-server (Node ${{ matrix.node }})
     runs-on: ubuntu-latest

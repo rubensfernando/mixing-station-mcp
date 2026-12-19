@@ -1,0 +1,14 @@
+{
+  "name": "mixing-station-mcp",
+  "owner": {
+    "name": "Rubens Fernando"
+  },
+  "description": "The mixing-station-mcp plugin, served from its own repository.",
+  "plugins": [
+    {
+      "name": "mixing-station-mcp",
+      "source": "./",
+      "description": "Read and carefully adjust digital mixing consoles through Mixing Station Desktop."
+    }
+  ]
+}
