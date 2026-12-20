@@ -1,0 +1,32 @@
+{
+  "name": "mixing-station-mcp",
+  "version": "0.1.0",
+  "description": "Unofficial plugin that reads and carefully adjusts digital mixing consoles through Mixing Station Desktop, with sound check, feedback, and mix review skills.",
+  "author": { "name": "Rubens Fernando" },
+  "homepage": "https://github.com/rubensfernando/mixing-station-mcp",
+  "repository": "https://github.com/rubensfernando/mixing-station-mcp",
+  "license": "MIT",
+  "keywords": ["mixing", "audio", "live-sound", "mixing-station", "mcp"],
+  "userConfig": {
+    "enable_write": {
+      "type": "boolean",
+      "title": "Allow changes to the console",
+      "description": "Off by default: the server only reads. Turn on to register the write tools; every change still goes through the server's safety checks, and risky ones ask first.",
+      "default": false
+    },
+    "host": {
+      "type": "string",
+      "title": "Mixing Station host",
+      "description": "Host where Mixing Station Desktop serves its API.",
+      "default": "127.0.0.1"
+    },
+    "port": {
+      "type": "number",
+      "title": "Mixing Station port",
+      "description": "Port of Mixing Station's REST API, set under Global settings > API.",
+      "default": 8080,
+      "min": 1,
+      "max": 65535
+    }
+  }
+}

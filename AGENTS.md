@@ -20,10 +20,11 @@ The repository root is the Claude Code plugin; the MCP server lives inside it. P
 | `mcp-server/` | The MCP server: its own `package.json`, source in `mcp-server/src/`, and tests with their fixtures. It runs on its own, without the plugin. |
 | `skills/` | Plugin skills that ship to users (`skills/<name>/SKILL.md`). |
 | `commands/` | Plugin slash commands that ship to users. |
-| `.mcp.json` | How the plugin starts the server. |
+| `.claude-plugin/` | The plugin manifest (`plugin.json`, with the user options) and the repository's own marketplace (`marketplace.json`). |
+| `.mcp.json` | How the plugin starts the server: the npm package, pinned to the version in `mcp-server/package.json`. |
 | `evals/` | Eval suites for the plugin's skills and commands (`claude plugin eval`). |
 | `reference/` | Durable reference shared by skills, agents, and people. `README.md` indexes it, `mixing-station-api/` covers endpoints and parameter paths, and `console-maps/` has one map per console model. |
-| `scripts/` | Developer scripts: smoke tests, bundling, fixture capture. |
+| `scripts/` | Developer scripts: smoke tests, release checks, fixture capture. |
 | `docs/` | User-facing documentation: installation, configuration, safety, troubleshooting. |
 | `.claude/skills/` | Skills for developing this repository, such as `shaping`. They do not ship with the plugin. |
 
@@ -55,6 +56,7 @@ Tests live only at these seams, through public interfaces:
 
 1. **MCP tools.** An in-memory MCP client calls the server, which talks to a fake Mixing Station (HTTP and WebSocket) fed by responses captured from the real app. Internal modules are tested through this seam.
 2. **Configuration.** `loadConfig(env)` with valid and invalid environment variables.
+3. **Skills.** `claude plugin eval` cases in `evals/` run a skill against mocked server tools. Mock answers come from the built server against Mixing Station in offline mode; only meter and RTA levels may be edited, since offline consoles meter silence. A case that checks a write is never made must provide that write tool's mock, so a missing tool cannot hide it.
 
 Adding a seam needs the user's agreement and an update to this list.
 

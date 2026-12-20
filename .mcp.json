@@ -1,1 +1,13 @@
-{}
+{
+  "mcpServers": {
+    "mixing-station": {
+      "command": "npx",
+      "args": ["-y", "mixing-station-mcp@0.1.0"],
+      "env": {
+        "MIXING_STATION_ENABLE_WRITE": "${user_config.enable_write}",
+        "MIXING_STATION_HOST": "${user_config.host}",
+        "MIXING_STATION_PORT": "${user_config.port}"
+      }
+    }
+  }
+}

@@ -1,20 +1,39 @@
 {
   "name": "mixing-station-mcp",
   "version": "0.1.0",
-  "description": "Unofficial MCP server for controlling digital mixing consoles through Mixing Station Desktop.",
+  "description": "Unofficial MCP server that reads and carefully adjusts digital mixing consoles through Mixing Station Desktop.",
+  "license": "MIT",
+  "author": "Rubens Fernando",
+  "homepage": "https://github.com/rubensfernando/mixing-station-mcp#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/rubensfernando/mixing-station-mcp.git",
+    "directory": "mcp-server"
+  },
+  "bugs": "https://github.com/rubensfernando/mixing-station-mcp/issues",
+  "keywords": [
+    "mcp",
+    "mixing-station",
+    "mixing-console",
+    "live-sound",
+    "audio"
+  ],
   "type": "module",
-  "private": true,
   "bin": {
     "mixing-station-mcp": "dist/index.js"
   },
+  "files": [
+    "dist/**/*.js"
+  ],
   "engines": {
     "node": ">=20"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+    "build": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\" && tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "start": "node dist/index.js"
+    "start": "node dist/index.js",
+    "prepack": "npm run build"
   },
   "dependencies": {
     "@modelcontextprotocol/server": "^2.5.0",

@@ -20,18 +20,27 @@ The server is **read-only by default**. In that mode it reports what the console
 
 ## Install
 
+In Claude Code, the [plugin](../README.md#quick-start) installs and starts the server for you. Elsewhere, run it from npm with `npx`, which needs no install step:
+
+```sh
+npx -y mixing-station-mcp
+```
+
+To run it from source instead:
+
 ```sh
 cd mcp-server
 npm install
 npm run build
+node dist/index.js
 ```
 
 ## Register the server
 
-### Claude Code
+### Claude Code, without the plugin
 
 ```sh
-claude mcp add mixing-station -- node /absolute/path/to/mcp-server/dist/index.js
+claude mcp add mixing-station -- npx -y mixing-station-mcp
 ```
 
 To use a non-default address, add `-e MIXING_STATION_HOST=... -e MIXING_STATION_PORT=...` before `--`.
@@ -44,8 +53,8 @@ Add the server to `claude_desktop_config.json`, then restart Claude Desktop:
 {
   "mcpServers": {
     "mixing-station": {
-      "command": "node",
-      "args": ["/absolute/path/to/mcp-server/dist/index.js"],
+      "command": "npx",
+      "args": ["-y", "mixing-station-mcp"],
       "env": { "MIXING_STATION_PORT": "8080" }
     }
   }

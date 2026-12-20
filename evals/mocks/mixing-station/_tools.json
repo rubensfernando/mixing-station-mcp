@@ -1,0 +1,923 @@
+{
+  "tools": [
+    {
+      "name": "get_status",
+      "title": "Get Mixing Station status",
+      "description": "Report whether Mixing Station is reachable, its connection state, and which mixer it is connected to. Call this first when other tools fail.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "get_console_info",
+      "title": "Get console architecture",
+      "description": "Describe the connected console: channel types (inputs, buses, mains, and so on) with their counts, index ranges, and stereo/mono layout.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "list_channels",
+      "title": "List channels",
+      "description": "List every channel of the connected console with its name. Each channel has a 0-based \"index\" (Mixing Station data path ch.<index>) and a 1-based \"number\" within its type; \"label\" combines type and number, such as \"Input 1\". Refer to channels by label or name when talking to people.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "description": "Only list channels of this type, such as \"Input\". Case-insensitive.",
+            "type": "string"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "get_channel",
+      "title": "Get one channel",
+      "description": "Read the mix state of one channel: fader level in dB, mute, and pan. Select it by \"index\" or by \"name\" (console name or label such as \"Input 1\"). Each channel has a 0-based \"index\" (Mixing Station data path ch.<index>) and a 1-based \"number\" within its type; \"label\" combines type and number, such as \"Input 1\". Refer to channels by label or name when talking to people.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "index": {
+            "description": "0-based data index from list_channels.",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "name": {
+            "description": "Console name or label, such as \"Kick\" or \"Input 1\".",
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "get_mix_overview",
+      "title": "Get mix overview",
+      "description": "Read fader level (dB), mute, and pan of every channel in one call. A null value means the channel has no such parameter. A level at the bottom of the fader range (-90 dB) means the fader is fully down. Pan uses the console's own scale (for example -37 to 37, or -100 to 100), with 0 at center and negative values to the left; describe_parameter on \"ch.<index>.mix.pan\" gives the range. Each channel has a 0-based \"index\" (Mixing Station data path ch.<index>) and a 1-based \"number\" within its type; \"label\" combines type and number, such as \"Input 1\". Refer to channels by label or name when talking to people.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "description": "Only include channels of this type, such as \"Input\". Case-insensitive.",
+            "type": "string"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "browse_parameters",
+      "title": "Browse console parameters",
+      "description": "List one level of the console parameter tree: the parameters and the branches directly under a path. Start without a path and go down one branch at a time; titles such as \"Filter (HPF/LPF)\" or \"Dynamics\" say what a branch holds, and browsing \"ch\" labels every channel. Paths are dot-separated, such as \"ch.0.mix.lvl\". Channel parameters live under \"ch.<index>\", where the index is 0-based: \"ch.0\" is the first channel (Input 1), not channel 0. The tree differs from console to console.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "description": "Branch to list, such as \"ch.0.preamp\". Omit for the top of the tree.",
+            "type": "string"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "describe_parameter",
+      "title": "Describe a console parameter",
+      "description": "Describe one parameter from its console definition: title, type (float, boolean, enum, string), unit, min and max, enum values, or string constraints. A null unit means the definition gives none. Values are raw. A channel's \"mix.on\" is true when the channel is unmuted and false when it is muted, so \"ch.0.mix.on\": false means the first channel is muted; get_channel and get_mix_overview report \"muted\" directly. Other \"on\" parameters, such as \"preamp.filter.0.on\", are true when enabled. Paths are dot-separated, such as \"ch.0.mix.lvl\". Channel parameters live under \"ch.<index>\", where the index is 0-based: \"ch.0\" is the first channel (Input 1), not channel 0. The tree differs from console to console.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Parameter path from browse_parameters, such as \"ch.0.mix.lvl\"."
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "read_parameters",
+      "title": "Read console parameters",
+      "description": "Read the current values of up to 20 paths or patterns in one call. Answers at most 500 values, in path order; when more match, it adds \"total\" and \"truncated\": narrow the patterns to see the rest. \"unmatched\" lists patterns that matched nothing. Values of ch.<index> paths carry the channel label. Values are raw. A channel's \"mix.on\" is true when the channel is unmuted and false when it is muted, so \"ch.0.mix.on\": false means the first channel is muted; get_channel and get_mix_overview report \"muted\" directly. Other \"on\" parameters, such as \"preamp.filter.0.on\", are true when enabled. With format \"val\", an enum reads as its entry id, with the entry name next to it, the same ids describe_parameter lists and set_parameter takes. Paths are dot-separated, such as \"ch.0.mix.lvl\". Channel parameters live under \"ch.<index>\", where the index is 0-based: \"ch.0\" is the first channel (Input 1), not channel 0. The tree differs from console to console.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "paths": {
+            "minItems": 1,
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": "Parameter paths. \"*\" stands for exactly one segment: \"ch.*.mix.lvl\" is the fader level of every channel."
+          },
+          "format": {
+            "default": "val",
+            "description": "\"val\" (default) for values in real units such as dB; \"norm\" for values normalized from 0 to 1.",
+            "type": "string",
+            "enum": [
+              "val",
+              "norm"
+            ]
+          }
+        },
+        "required": [
+          "paths"
+        ],
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "watch_parameters",
+      "title": "Watch console parameters",
+      "description": "Watch parameters for a bounded time and report what changed, for example while someone moves a fader at the console. Returns one entry per changed parameter with its first and last value and how many times it changed. Blocks other tools until it ends. Values are raw. A channel's \"mix.on\" is true when the channel is unmuted and false when it is muted, so \"ch.0.mix.on\": false means the first channel is muted; get_channel and get_mix_overview report \"muted\" directly. Other \"on\" parameters, such as \"preamp.filter.0.on\", are true when enabled. With format \"val\", an enum reads as its entry id, with the entry names (fromName, toName) next to it, the same ids describe_parameter lists and set_parameter takes. Paths are dot-separated, such as \"ch.0.mix.lvl\". Channel parameters live under \"ch.<index>\", where the index is 0-based: \"ch.0\" is the first channel (Input 1), not channel 0. The tree differs from console to console.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "paths": {
+            "minItems": 1,
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": "Parameter paths. \"*\" stands for exactly one segment: \"ch.*.mix.lvl\" is the fader level of every channel."
+          },
+          "seconds": {
+            "default": 10,
+            "description": "How long to watch, from 1 to 45 seconds.",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 45
+          },
+          "format": {
+            "default": "val",
+            "description": "\"val\" (default) for values in real units such as dB; \"norm\" for values normalized from 0 to 1.",
+            "type": "string",
+            "enum": [
+              "val",
+              "norm"
+            ]
+          }
+        },
+        "required": [
+          "paths"
+        ],
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "sample_meters",
+      "title": "Sample channel meters",
+      "description": "Sample channel meters for a few seconds and summarize them: peak and average level per channel, in channel order. Stereo channels add \"left\" and \"right\". Where the console meters them, \"gate\" and \"compressor\" give the input peak and the deepest gain reduction (negative dB). Sample every channel, one type (\"type\", such as \"Input\"), or one channel (\"index\" or \"name\"). Values are in dB on the console meter scale, as Mixing Station shows them. clipDb is where that scale clips (0 dBFS): +18 on a Qu-24, whose meters read 0 at 18 dB below clip. Peak is the highest sample, average the mean of the sampled dB values, over frames every 100 ms. On a Qu-24, -110 is silence. Other tools wait until the sample ends. Gate and compressor maxReductionDb is the deepest reduction over the sample, as a negative dB value; 0 means no reduction, and a closed gate reads its range. A gate that opened and closed during the sample still reports its closed depth. DCAs carry no audio and read -90.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "seconds": {
+            "default": 2,
+            "description": "How long to sample, from 1 to 10 seconds. Default 2.",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10
+          },
+          "type": {
+            "description": "Only channels of this type, such as \"Input\". Case-insensitive.",
+            "type": "string"
+          },
+          "index": {
+            "description": "One channel: 0-based data index from list_channels.",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "name": {
+            "description": "One channel: console name or label, such as \"Kick\" or \"Input 1\".",
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "sample_rta",
+      "title": "Sample the RTA",
+      "description": "Sample the console's real-time analyzer for a few seconds: peak and average per band, labeled with the band frequencies the console reports. Useful to find where a resonance or feedback sits. Values are in dB on the console meter scale, as Mixing Station shows them. clipDb is where that scale clips (0 dBFS): +18 on a Qu-24, whose meters read 0 at 18 dB below clip. Peak is the highest sample, average the mean of the sampled dB values, over frames every 100 ms. On a Qu-24, -110 is silence. Other tools wait until the sample ends.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "seconds": {
+            "default": 2,
+            "description": "How long to sample, from 1 to 10 seconds. Default 2.",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "set_parameter",
+      "title": "Set a console parameter",
+      "description": "Set one parameter by path, such as \"ch.0.preamp.filter.0.freq\". Use describe_parameter first for its type and range. Floats and integers take numbers in real units, booleans take true or false, enums take an id or a name, strings take text. \"ch.<index>\" is 0-based: \"ch.0\" is the first channel. A channel's \"mix.on\" is true when unmuted. Scene paths (\"show.*\") are refused. Values are checked against the parameter definition, levels cannot exceed the configured ceiling, and level changes fade. Large increases and high-risk changes (phantom power, preamp gain, routing, muting or lowering the main output or a DCA) ask the person at the client to approve; they are refused when the person declines or the client cannot ask. The answer gives each previous value: set it again to undo.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Parameter path from browse_parameters."
+          },
+          "value": {
+            "description": "New value in real units.",
+            "type": [
+              "number",
+              "boolean",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "path",
+          "value"
+        ],
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "set_channel_mix",
+      "title": "Set channel level, mute, or pan",
+      "description": "Change the fader level (dB), mute, or pan of one channel, absolutely or relative to the current value. Select the channel by \"index\" (0-based) or \"name\" (console name or label such as \"Input 1\"); an ambiguous name is refused. Pan uses the console's own scale; describe_parameter on \"ch.<index>.mix.pan\" gives it. Values are checked against the parameter definition, levels cannot exceed the configured ceiling, and level changes fade. Large increases and high-risk changes (phantom power, preamp gain, routing, muting or lowering the main output or a DCA) ask the person at the client to approve; they are refused when the person declines or the client cannot ask. The answer gives each previous value: set it again to undo.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "index": {
+            "description": "0-based data index from list_channels.",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "name": {
+            "description": "Console name or label, such as \"Kick\" or \"Input 1\".",
+            "type": "string",
+            "minLength": 1
+          },
+          "levelDb": {
+            "description": "New fader level in dB.",
+            "type": "number"
+          },
+          "levelChangeDb": {
+            "description": "Change to the fader level in dB, such as -3 or 2.",
+            "type": "number"
+          },
+          "muted": {
+            "description": "true to mute, false to unmute.",
+            "type": "boolean"
+          },
+          "pan": {
+            "description": "New pan on the console scale, 0 at center.",
+            "type": "number"
+          },
+          "panChange": {
+            "description": "Change to the pan on the console scale.",
+            "type": "number"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "get_channel_processing",
+      "title": "Get channel processing",
+      "description": "Read one channel's high-pass filter (hpf), parametric EQ with every band, gate, and compressor. Units: frequency in Hz, gain, threshold, and range in dB, attack, hold, and release in ms. EQ bands are numbered from 1, like on the console. A ratio is a number, 4 meaning 4:1, or \"inf\". Filter types are names from the console, such as \"PEQ\" or \"Lo-Shelf\". A section the channel does not have is null; a field it does not have is left out (the Ui24 high-pass filter has no on switch, for example).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "index": {
+            "description": "0-based data index from list_channels.",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "name": {
+            "description": "Console name or label, such as \"Kick\" or \"Input 1\".",
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "set_channel_processing",
+      "title": "Set channel processing",
+      "description": "Change one channel's high-pass filter, parametric EQ bands, gate, or compressor; give only what changes. This is the parametric EQ, not the graphic EQ (set_graphic_eq). Outputs such as mixes have both: when a request on an output does not say which EQ, ask which EQ the person means before changing either. Units: frequency in Hz, gain, threshold, and range in dB, attack, hold, and release in ms. EQ bands are numbered from 1, like on the console. A ratio is a number, 4 meaning 4:1, or \"inf\". Filter types are names from the console, such as \"PEQ\" or \"Lo-Shelf\". Use get_channel_processing first to see what the channel has. EQ gain has its own ceiling (MIXING_STATION_MAX_EQ_BOOST_DB). Values are checked against the parameter definition, levels cannot exceed the configured ceiling, and level changes fade. Large increases and high-risk changes (phantom power, preamp gain, routing, muting or lowering the main output or a DCA) ask the person at the client to approve; they are refused when the person declines or the client cannot ask. The answer gives each previous value: set it again to undo.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "index": {
+            "description": "0-based data index from list_channels.",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "name": {
+            "description": "Console name or label, such as \"Kick\" or \"Input 1\".",
+            "type": "string",
+            "minLength": 1
+          },
+          "hpf": {
+            "type": "object",
+            "properties": {
+              "on": {
+                "type": "boolean"
+              },
+              "freqHz": {
+                "type": "number"
+              },
+              "type": {
+                "type": "string"
+              }
+            }
+          },
+          "eq": {
+            "type": "object",
+            "properties": {
+              "on": {
+                "type": "boolean"
+              },
+              "bands": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "band": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 9007199254740991,
+                      "description": "Band number, from 1."
+                    },
+                    "type": {
+                      "type": "string"
+                    },
+                    "freqHz": {
+                      "type": "number"
+                    },
+                    "gainDb": {
+                      "type": "number"
+                    },
+                    "q": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "band"
+                  ]
+                }
+              }
+            }
+          },
+          "gate": {
+            "type": "object",
+            "properties": {
+              "on": {
+                "type": "boolean"
+              },
+              "thresholdDb": {
+                "type": "number"
+              },
+              "rangeDb": {
+                "type": "number"
+              },
+              "attackMs": {
+                "type": "number",
+                "minimum": 0
+              },
+              "holdMs": {
+                "type": "number",
+                "minimum": 0
+              },
+              "releaseMs": {
+                "type": "number",
+                "minimum": 0
+              }
+            }
+          },
+          "compressor": {
+            "type": "object",
+            "properties": {
+              "on": {
+                "type": "boolean"
+              },
+              "thresholdDb": {
+                "type": "number"
+              },
+              "ratio": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "string",
+                    "const": "inf"
+                  }
+                ]
+              },
+              "attackMs": {
+                "type": "number",
+                "minimum": 0
+              },
+              "releaseMs": {
+                "type": "number",
+                "minimum": 0
+              },
+              "makeupDb": {
+                "type": "number"
+              }
+            }
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "get_graphic_eq",
+      "title": "Get a graphic EQ",
+      "description": "Read one output channel's graphic EQ: whether it is on, and the gain of every band in dB. Graphic EQs sit on outputs such as mixes, matrices, and the main. Bands are labeled with ISO third-octave center frequencies in Hz (28 bands: 31.5 to 16000; 31 bands: 20 to 20000), since Mixing Station gives none. ",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "index": {
+            "description": "0-based data index from list_channels.",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "name": {
+            "description": "Console name or label, such as \"Mix 1\" or \"Main 1\".",
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "set_graphic_eq",
+      "title": "Set a graphic EQ",
+      "description": "Change bands of one output channel's graphic EQ by frequency, absolutely (gainDb) or relatively (gainChangeDb, such as -3 to cut 3 dB), or switch it on or off. This is the graphic EQ, not the parametric EQ (set_channel_processing). Outputs have both: when a request does not say which EQ, ask which EQ the person means before changing either. The frequency must be one of the EQ's bands; get_graphic_eq lists them. Graphic EQs sit on outputs such as mixes, matrices, and the main. Bands are labeled with ISO third-octave center frequencies in Hz (28 bands: 31.5 to 16000; 31 bands: 20 to 20000), since Mixing Station gives none. Band gain has the EQ boost ceiling (MIXING_STATION_MAX_EQ_BOOST_DB). Values are checked against the parameter definition, levels cannot exceed the configured ceiling, and level changes fade. Large increases and high-risk changes (phantom power, preamp gain, routing, muting or lowering the main output or a DCA) ask the person at the client to approve; they are refused when the person declines or the client cannot ask. The answer gives each previous value: set it again to undo.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "index": {
+            "description": "0-based data index from list_channels.",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "name": {
+            "description": "Console name or label, such as \"Mix 1\" or \"Main 1\".",
+            "type": "string",
+            "minLength": 1
+          },
+          "on": {
+            "type": "boolean"
+          },
+          "bands": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "frequencyHz": {
+                  "type": "number",
+                  "exclusiveMinimum": 0,
+                  "description": "Band center frequency in Hz, such as 2500."
+                },
+                "gainDb": {
+                  "description": "New gain in dB.",
+                  "type": "number"
+                },
+                "gainChangeDb": {
+                  "description": "Change to the gain in dB, such as -3.",
+                  "type": "number"
+                }
+              },
+              "required": [
+                "frequencyHz"
+              ]
+            }
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "get_channel_sends",
+      "title": "Get channel sends",
+      "description": "List one channel's sends: the bus each feeds, its level, and whether it is on. A bus is named as Mixing Station names it (\"Mix 2\", \"FxSnd 1\", \"StMix 5-6\"), or by the label or name of its channel (\"St Mix 1\", \"Monitors\"). Some sends only assign the channel to a bus, such as a group: they have no level. Levels are in dB; -90 and below mean -\u221e. ",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "index": {
+            "description": "0-based data index of the sending channel, from list_channels.",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "name": {
+            "description": "Console name or label of the sending channel, such as \"Input 1\" or \"Kick\".",
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "set_channel_send",
+      "title": "Set a channel send",
+      "description": "Change one channel's send to a bus: its level, absolutely (levelDb) or relatively (levelChangeDb, which starts from -90 when the send is at -\u221e), or whether it is on. A bus is named as Mixing Station names it (\"Mix 2\", \"FxSnd 1\", \"StMix 5-6\"), or by the label or name of its channel (\"St Mix 1\", \"Monitors\"). Some sends only assign the channel to a bus, such as a group: they have no level. Levels are in dB; -90 and below mean -\u221e. Values are checked against the parameter definition, levels cannot exceed the configured ceiling, and level changes fade. Large increases and high-risk changes (phantom power, preamp gain, routing, muting or lowering the main output or a DCA) ask the person at the client to approve; they are refused when the person declines or the client cannot ask. The answer gives each previous value: set it again to undo.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "index": {
+            "description": "0-based data index of the sending channel, from list_channels.",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "name": {
+            "description": "Console name or label of the sending channel, such as \"Input 1\" or \"Kick\".",
+            "type": "string",
+            "minLength": 1
+          },
+          "bus": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The bus, such as \"Mix 2\" or \"Monitors\"."
+          },
+          "levelDb": {
+            "description": "New send level in dB.",
+            "type": "number"
+          },
+          "levelChangeDb": {
+            "description": "Change to the send level in dB, such as -3 or 6.",
+            "type": "number"
+          },
+          "on": {
+            "description": "Switch the send, or the assignment, on or off.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "bus"
+        ],
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "list_idcas",
+      "title": "List IDCAs",
+      "description": "IDCAs are Mixing Station's own DCA groups. Moving an IDCA moves every member by the same amount, and muting it mutes every member. List them with their index, name, members, level, and mute.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "create_idca",
+      "title": "Create an IDCA",
+      "description": "IDCAs are Mixing Station's own DCA groups. Moving an IDCA moves every member by the same amount, and muting it mutes every member. Create one with the given members, optionally named. Answers every IDCA with its index.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "members": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                {
+                  "type": "string",
+                  "minLength": 1
+                }
+              ]
+            },
+            "description": "Channels: 0-based data indices from list_channels, or labels or names such as \"Input 1\" or \"Kick\"."
+          },
+          "name": {
+            "description": "Name shown in Mixing Station.",
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "members"
+        ],
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "set_idca_members",
+      "title": "Set IDCA members",
+      "description": "IDCAs are Mixing Station's own DCA groups. Moving an IDCA moves every member by the same amount, and muting it mutes every member. Replace an IDCA's members. Channels it no longer holds keep their mute state, so a channel removed from a muted IDCA stays muted.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "idca": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "string",
+                "minLength": 1
+              }
+            ],
+            "description": "The IDCA: its 0-based index from list_idcas, or its name."
+          },
+          "members": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                {
+                  "type": "string",
+                  "minLength": 1
+                }
+              ]
+            },
+            "description": "Channels: 0-based data indices from list_channels, or labels or names such as \"Input 1\" or \"Kick\"."
+          }
+        },
+        "required": [
+          "idca",
+          "members"
+        ],
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "set_idca_mix",
+      "title": "Set IDCA level or mute",
+      "description": "IDCAs are Mixing Station's own DCA groups. Moving an IDCA moves every member by the same amount, and muting it mutes every member. Change an IDCA's level, absolutely or relatively, or mute it. The level ceiling and the step rules apply to every member's resulting level; muting or lowering an IDCA asks for approval. Values are checked against the parameter definition, levels cannot exceed the configured ceiling, and level changes fade. Large increases and high-risk changes (phantom power, preamp gain, routing, muting or lowering the main output or a DCA) ask the person at the client to approve; they are refused when the person declines or the client cannot ask. The answer gives each previous value: set it again to undo.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "idca": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "string",
+                "minLength": 1
+              }
+            ],
+            "description": "The IDCA: its 0-based index from list_idcas, or its name."
+          },
+          "levelDb": {
+            "description": "New IDCA level in dB.",
+            "type": "number"
+          },
+          "levelChangeDb": {
+            "description": "Change to the IDCA level in dB, such as -3 or 2.",
+            "type": "number"
+          },
+          "muted": {
+            "description": "true mutes every member through the IDCA.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "idca"
+        ],
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "delete_idca",
+      "title": "Delete an IDCA",
+      "description": "IDCAs are Mixing Station's own DCA groups. Moving an IDCA moves every member by the same amount, and muting it mutes every member. Delete an IDCA; the IDCAs after it move up one place. A person must approve it each time.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "idca": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "string",
+                "minLength": 1
+              }
+            ],
+            "description": "The IDCA: its 0-based index from list_idcas, or its name."
+          }
+        },
+        "required": [
+          "idca"
+        ],
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "reorder_idcas",
+      "title": "Reorder IDCAs",
+      "description": "IDCAs are Mixing Station's own DCA groups. Moving an IDCA moves every member by the same amount, and muting it mutes every member. Put every IDCA in a new order, given by index or name. Answers the new indices.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "order": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                {
+                  "type": "string",
+                  "minLength": 1
+                }
+              ],
+              "description": "The IDCA: its 0-based index from list_idcas, or its name."
+            },
+            "description": "Every IDCA once, in the new order."
+          }
+        },
+        "required": [
+          "order"
+        ],
+        "$schema": "https://json-schema.org/draft/2020-12/schema"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    }
+  ]
+}

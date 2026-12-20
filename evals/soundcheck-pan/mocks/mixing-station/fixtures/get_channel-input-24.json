@@ -1,0 +1,14 @@
+{
+  "channel": {
+    "index": 23,
+    "label": "Input 24",
+    "type": "Input",
+    "shortType": "Ch",
+    "number": 24,
+    "stereo": false,
+    "name": "MUSIC",
+    "levelDb": -10,
+    "muted": false,
+    "pan": 37
+  }
+}
