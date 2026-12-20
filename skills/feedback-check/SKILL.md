@@ -1,7 +1,7 @@
 ---
 name: feedback-check
 description: Find likely feedback or ringing frequencies with the console's RTA and meters, and propose narrow EQ cuts, applying them only after the user confirms. Use when the user hears feedback, howling, or ringing, or wants to ring out a system.
-allowed-tools: mcp__plugin_mixing-station-mcp_mixing-station__get_status mcp__plugin_mixing-station-mcp_mixing-station__get_console_info mcp__plugin_mixing-station-mcp_mixing-station__list_channels mcp__plugin_mixing-station-mcp_mixing-station__get_channel_processing mcp__plugin_mixing-station-mcp_mixing-station__get_graphic_eq mcp__plugin_mixing-station-mcp_mixing-station__sample_rta mcp__plugin_mixing-station-mcp_mixing-station__sample_meters
+allowed-tools: mcp__plugin_mixing-station-mcp_mixing-station__get_status mcp__plugin_mixing-station-mcp_mixing-station__describe_parameter mcp__plugin_mixing-station-mcp_mixing-station__get_console_info mcp__plugin_mixing-station-mcp_mixing-station__list_channels mcp__plugin_mixing-station-mcp_mixing-station__get_channel_processing mcp__plugin_mixing-station-mcp_mixing-station__get_graphic_eq mcp__plugin_mixing-station-mcp_mixing-station__sample_rta mcp__plugin_mixing-station-mcp_mixing-station__sample_meters
 ---
 
 # Feedback check
@@ -15,6 +15,8 @@ Call `get_status`. If Mixing Station is not reachable or no console is connected
 Name channels by their label and name, such as "Input 1 (Kick)". Tool indices are 0-based (`index` 0 is Input 1), so never show a raw index as a channel number.
 
 Meter levels are on the console's meter scale. `clipDb` in the answer is where that scale clips: read peaks against it, not against 0.
+
+**Know a value's range before you judge or propose it.** Pan, and any value whose range no tool reported, is on the console's own scale. Read the range with `describe_parameter` on its path (pan is `ch.<index>.mix.pan`) before calling a value too much, too little, or narrow, and never propose a value outside it. A value at the end of its range is already as far as it goes.
 
 ## Steps
 

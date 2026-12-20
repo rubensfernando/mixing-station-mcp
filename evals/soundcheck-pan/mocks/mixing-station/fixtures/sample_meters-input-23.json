@@ -1,0 +1,21 @@
+{
+  "seconds": 2,
+  "clipDb": 18,
+  "frames": 19,
+  "channels": [
+    {
+      "index": 22,
+      "label": "Input 23",
+      "peakDb": -0.7,
+      "averageDb": -7.1,
+      "gate": {
+        "inputPeakDb": -0.7,
+        "maxReductionDb": 0
+      },
+      "compressor": {
+        "inputPeakDb": -0.7,
+        "maxReductionDb": 0
+      }
+    }
+  ]
+}
